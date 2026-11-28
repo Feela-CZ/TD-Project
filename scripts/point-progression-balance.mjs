@@ -1,4 +1,4 @@
-import { BOT_PROFILES, LiveMatch, MAX_WAVES, offenseUltimateCost, ULTIMATE_POINT_COST, ultimateUnlockWave } from '../dist/live.mjs';
+import { BOT_PROFILES, LiveMatch, MAX_WAVES, offenseUltimateCost, ULTIMATE_POINT_COST } from '../dist/live.mjs';
 import { RULES } from '../dist/core.mjs';
 
 const seedCount = Number(process.argv[2] ?? 6);
@@ -30,6 +30,17 @@ const offensePlans = {
       ...root('tower', 'damage', 3), ...root('tower', 'crit', 3), ...spec('damage', 'reaper', 5), ...spec('crit', 'critMultiplier', 2)
     ],
     finale: ultimate('damage', 'vectorReversal')
+  },
+  cadencePrecision: {
+    opening: [
+      ...root('tower', 'attackSpeed', 3), ...root('tower', 'crit', 2), ...root('tower', 'attackSpeed', 6),
+      ...spec('attackSpeed', 'rhythm', 5), ...root('tower', 'crit', 4), ...spec('crit', 'staticCharge', 3)
+    ],
+    development: [
+      ...root('tower', 'crit', 3), ...spec('crit', 'staticCharge', 2),
+      ...spec('attackSpeed', 'burn', 5), ...spec('crit', 'critChance', 5)
+    ],
+    finale: ultimate('attackSpeed', 'overclockProtocol')
   }
 };
 const offenseKey = process.argv[3] ?? 'standard';
@@ -47,8 +58,8 @@ const sidePlans = {
     ...root('tower', 'rewardFloor', 2), ...root('tower', 'interest', 2), ...spec('rewardFloor', 'expandedField', 3)
   ],
   mixed: [
-    ...root('tower', 'rewardFloor'), ...root('mutation', 'maxHp'), ...root('tower', 'rewardFloor'),
-    ...spec('rewardFloor', 'expandedField', 3), ultimate('rewardFloor', 'commandOverride'),
+    ...root('tower', 'rewardFloor'), ...spec('rewardFloor', 'expandedField'), ...root('mutation', 'maxHp'),
+    ...spec('rewardFloor', 'expandedField', 2), ...root('tower', 'rewardFloor'), ultimate('rewardFloor', 'commandOverride'),
     ...root('mutation', 'armor'), ...root('tower', 'rewardFloor'), ...root('tower', 'interest', 2)
   ]
 };
@@ -72,6 +83,7 @@ function play(seed, botProfile, build) {
   let playerStrain25 = null;
   let botStrain25 = null;
   let bankAt30 = null;
+  let ranksAt15 = null;
   for (let tick = 0; tick < 36_000 && !match.result; tick++) {
     match.step(.1);
     if (tick % 10 !== 0 || match.result) continue;
@@ -81,6 +93,10 @@ function play(seed, botProfile, build) {
       const { human, bot } = match.snapshot().players;
       playerStrain25 = Math.round(100 * human.load / human.overloadCap);
       botStrain25 = Math.round(100 * bot.load / bot.overloadCap);
+    }
+    if (wave === 15 && ranksAt15 === null) {
+      const { tier1Purchases, tier2Purchases } = match.snapshot().players.human;
+      ranksAt15 = tier1Purchases + tier2Purchases;
     }
     if (wave === 30) bankAt30 ??= player.energy;
     if (offenseIndex === build.ultimateIndex) {
@@ -102,7 +118,7 @@ function play(seed, botProfile, build) {
     }
     if (player.tempoCharge) match.activateTempoCharge();
   }
-  return { firstPointWave, offenseAffordable, offenseUltimate, sideUltimate, playerStrain25, botStrain25, bankAt30,
+  return { firstPointWave, offenseAffordable, offenseUltimate, sideUltimate, playerStrain25, botStrain25, bankAt30, ranksAt15,
     result:match.result?.split(' ')[0] ?? 'timeout', wave:match.snapshot().wave };
 }
 
@@ -118,11 +134,11 @@ for (const bot of bots) {
     const runs = Array.from({ length:seedCount }, (_, index) => play(20260825 + index, bot, build));
     rows.push({ bot, build:build.name, wins:runs.filter(run => run.result === 'victory').length,
       timeouts:runs.filter(run => run.result === 'timeout').length, endWave:median(runs.map(run => run.wave)),
-      point1:median(runs.map(run => run.firstPointWave)), bank30:median(runs.map(run => run.bankAt30)), funds:median(runs.map(run => run.offenseAffordable)),
+      point1:median(runs.map(run => run.firstPointWave)), ranks15:median(runs.map(run => run.ranksAt15)), bank30:median(runs.map(run => run.bankAt30)), funds:median(runs.map(run => run.offenseAffordable)),
       offenseN:runs.filter(run => run.offenseUltimate !== null).length, offense:median(runs.map(run => run.offenseUltimate)),
       sideN:runs.filter(run => run.sideUltimate !== null).length, side:median(runs.map(run => run.sideUltimate)),
       player25:median(runs.map(run => run.playerStrain25)), bot25:median(runs.map(run => run.botStrain25)) });
   }
 }
-console.log({ seedCount, offenseKey, offensePrice:[offenseUltimateCost(13), offenseUltimateCost(20)], offenseMinWave:ultimateUnlockWave('damage'), sidePrice:ULTIMATE_POINT_COST });
+console.log({ seedCount, offenseKey, offensePrice:[offenseUltimateCost(13), offenseUltimateCost(20)], sidePrice:ULTIMATE_POINT_COST });
 console.table(rows);

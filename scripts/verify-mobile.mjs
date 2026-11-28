@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
-import { RULES } from '../dist/core.mjs';
+import { LiveMatch, UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
 import { upgradeBlock, upgradeCost } from '../web/upgrade-state.mjs';
 
 let purchases=0;
@@ -26,17 +25,6 @@ for(const [groupIndex,group] of UPGRADE_GROUPS.entries()) {
       }
       const ultimate=TIER3_FAMILIES[root][index];
       const { currency, price } = upgradeCost(match.snapshot().players.human, 3, root);
-      const wave = ultimateUnlockWave(root);
-      if (wave > 1) {
-        const bank = balance(currency);
-        assert.equal(currency, 'flux');
-        assert.ok(bank >= price);
-        assert.equal(check(3, {...ultimate,level:0,max:1}), 'Available from Wave ' + wave + '.');
-        match.buyTier3(root, ultimate.id);
-        assert.equal(p.tier3[root][ultimate.id], 0);
-        assert.equal(balance(currency), bank);
-        match.time = (wave - 1) * RULES.waveSeconds;
-      }
       assert.equal(check(3,{...ultimate,level:0,max:1}),'');
       const before = balance(currency);
       match.buyTier3(root,ultimate.id);

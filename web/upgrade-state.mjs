@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, ultimateUnlockWave, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
 
 export function upgradeCost(player, tier, root) {
   const currency = upgradeCurrency(root);
@@ -22,8 +22,6 @@ function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
     const required = upgradeMaxRank(root, 2);
     if (p.tier2[root][choice] < required) return `Reach rank ${required} in this specialization first.`;
     if(group.nodes.some(([id])=>Object.values(p.tier3[id]).some(Boolean))) return 'You can unlock one Ultimate per category.';
-    const unlockWave = ultimateUnlockWave(root);
-    if (state.wave < unlockWave) return 'Available from Wave ' + unlockWave + '.';
   }
   if(state.result) return 'Match finished';
   if(!running) return 'Start the match to buy upgrades.';

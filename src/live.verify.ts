@@ -1,6 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, killFluxForCreep as liveKillFluxForCreep, ultimateUnlockWave, upgradeMaxRank, visualLaneForCreep } from './live.ts';
+import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, killFluxForCreep as liveKillFluxForCreep, upgradeMaxRank, visualLaneForCreep } from './live.ts';
 import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
 
 function advance(match, seconds) {
@@ -32,7 +32,7 @@ secondHumanFoundation.buyFor('bot', 'tower', 'damage');
 assert.equal(secondHumanFoundation.snapshot().players.bot.tower.damage, 1, 'the shared match core must accept an explicit second-player purchase');
 assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [35, 44], 'Ordnance rank 9 must raise the innate base Round range by its declared percentage');
 assert.equal(authoredCreepHp(30), 379, 'the baseline headless curve is reproducible');
-assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [8, 8, 11, 14, 17, 20]);
+assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [7, 8, 12, 17, 19, 21]);
 assert.deepEqual([1, 11, 21, 31, 41, 51].map((wave) => killFluxForCreep(wave, 0)), [8, 9, 11, 13, 16, 20], 'first-lap kill Flux must use the approved whole-number wave bands');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(1, lap)), [8, 6, 4, 3], 'early Kethra rewards must decay proportionally by completed lap');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(60, lap)), [20, 15, 11, 8], 'late Kethra rewards must lose meaningful Flux on every completed lap');
@@ -111,27 +111,15 @@ for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2(
 const ultimatePlayer = ultimateTree.players.human;
 const earlyUltimateCost = offenseUltimateCost(TIER2_MAX_LEVEL);
 assert.equal(offenseUltimateCost(13), earlyUltimateCost);
-assert.equal(offenseUltimateCost(20) - earlyUltimateCost, 7 * 145);
-const unlockWave = ultimateUnlockWave('damage');
-assert.equal(unlockWave, 30);
-const unlockTime = (unlockWave - 1) * RULES.waveSeconds;
-ultimateTree.time = unlockTime - .1;
+assert.equal(offenseUltimateCost(20) - earlyUltimateCost, 7 * 65);
+assert.equal(ultimateTree.snapshot().wave, 1);
 ultimatePlayer.energy = earlyUltimateCost;
 ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
-ultimateTree.buyTier3('damage', 'vectorReversal');
-assert.equal(ultimateTree.snapshot().wave, unlockWave - 1);
-assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'the matching max rank and Flux cannot bypass the wave gate');
-assert.equal(ultimatePlayer.energy, earlyUltimateCost);
 const ultimateBot = ultimateTree.players.bot;
 ultimateBot.tier2.damage.multishot = TIER2_MAX_LEVEL;
 ultimateBot.energy = earlyUltimateCost;
 ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
-assert.equal(ultimateBot.tier3.damage.vectorReversal, 0);
-assert.equal(ultimateBot.energy, earlyUltimateCost);
-ultimateTree.time = unlockTime;
-assert.equal(ultimateTree.snapshot().wave, unlockWave);
-ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
-assert.equal(ultimateBot.tier3.damage.vectorReversal, 1);
+assert.equal(ultimateBot.tier3.damage.vectorReversal, 1, 'balance and specialization determine availability for the bot');
 assert.equal(ultimateBot.energy, 0);
 ultimatePlayer.energy--;
 ultimateTree.buyTier3('damage', 'vectorReversal');
@@ -200,13 +188,28 @@ assert.equal(pointPlayer.upgradePoints, 3);
 pointPlayer.creeps = [{ ...pattern, weight:20 }, { ...pattern, id:22, weight:10, completedLaps:1 }];
 assert.equal(pointMatch.snapshot().players.human.load, 24, 'reserve effects apply to first and subsequent laps');
 pointMatch.buy('tower', 'rewardFloor');
-assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .32);
+assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .30);
 pointMatch.buyTier2('rewardFloor', 'expandedField');
 assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .34) < 1e-8);
 pointMatch.restart();
 assert.equal(pointMatch.players.human.upgradePoints, 0);
 assert.equal(pointMatch.players.human.upgradeProgress, 0);
 assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[0]);
+
+const nexus = new LiveMatch(541, { botEnabled:false });
+advance(nexus, .05);
+const nexusPlayer = nexus.players.human;
+const fresh = nexusPlayer.creeps[0];
+Object.assign(fresh, {progress:.5, baseSpeed:.02});
+const returning = {...structuredClone(fresh), id:101, completedLaps:1};
+const outside = {...structuredClone(returning), id:102, progress:.1};
+nexusPlayer.creeps.push(returning, outside);
+nexusPlayer.tower.rewardFloor = 3;
+nexus.step(.1);
+assert.ok(Math.abs(fresh.progress - .50164) < 1e-8);
+assert.ok(Math.abs(returning.progress - .50164) < 1e-8, 'Nexus slows Kethra inside the firing sector');
+assert.ok(Math.abs(outside.progress - .102) < 1e-8);
+assert.equal(nexus.snapshot().players.human.killzoneCoverage, .30);
 
 const reclamation = new LiveMatch(543, { botEnabled:false });
 advance(reclamation, .05);
@@ -311,11 +314,25 @@ assert.equal(rhythmStatic.player.rhythmStacks, 1, 'a guaranteed primary crit plu
 const emergencyStatic = staticFixture(99, 2);
 emergencyStatic.match.step(0.05); advance(emergencyStatic.match, 0.3);
 assert.equal(emergencyStatic.primary.hp, 1, 'Emergency L2 must save a lethal primary crit at 1 HP');
-assert.ok(emergencyStatic.player.projectiles.some((projectile) => projectile.targetId === emergencyStatic.secondary.id), 'Emergency must not suppress Static Discharge on that saved lethal crit');
-advance(emergencyStatic.match, 0.3);
-assert.ok(emergencyStatic.secondary.hp < 100, 'the Static Discharge secondary hit must damage its valid second target');
-assert.equal(emergencyStatic.player.rhythmStacks, 1, 'Static Discharge must not add Combat Rhythm even when its secondary can crit');
-assert.equal(emergencyStatic.player.shots, 2, 'a forced crit Static discharge must not produce a further Static cascade');
+assert.equal(emergencyStatic.player.projectiles.length, 0, 'the arc is not a projectile');
+assert.ok(emergencyStatic.secondary.hp < 100, 'a saved lethal critical hit still discharges');
+assert.deepEqual(emergencyStatic.match.dischargeArcs[0].path.map(point => point.id), [emergencyStatic.primary.id, emergencyStatic.secondary.id]);
+assert.equal(emergencyStatic.player.rhythmStacks, 1);
+assert.equal(emergencyStatic.player.shots, 1);
+
+const multiArc = staticFixture(103);
+multiArc.player.tier2.crit.staticCharge = 5;
+const extras = [.55, .595, .640].map((progress, index) => ({...structuredClone(multiArc.secondary), id:30 + index, progress}));
+multiArc.player.creeps.push(...extras);
+multiArc.match.step(.05);
+advance(multiArc.match, .3);
+assert.deepEqual(multiArc.match.snapshot().dischargeArcs[0].path.map(point => point.id), [multiArc.primary.id, multiArc.secondary.id, 30, 31]);
+const losses = [multiArc.secondary, ...extras].map(creep => 100 - creep.hp);
+assert.ok(losses[0] > 0 && Math.abs(losses[0] - 2 * losses[1]) < 1e-8 && Math.abs(losses[1] - 2 * losses[2]) < 1e-8);
+assert.equal(losses[3], 0, 'rank five limits the chain to three distinct targets');
+assert.equal(multiArc.player.shots, 1);
+advance(multiArc.match, .3);
+assert.equal(multiArc.match.snapshot().dischargeArcs.length, 0);
 
 const bioTarStatic = staticFixture(100);
 bioTarStatic.player.tier2.damage.cryo = TIER2_MAX_LEVEL;
@@ -324,9 +341,8 @@ Object.assign(bioTarStatic.primary, { hp: 100, maxHp: 100 });
 bioTarStatic.match.step(0.05); advance(bioTarStatic.match, 0.3);
 assert.equal(bioTarStatic.primary.slow, .24, 'Bio-Tar rank 5 must apply its approved slow to the primary hit');
 assert.equal(bioTarStatic.primary.burn.left, 6, 'Bio-Tar rank 5 must add three ticks to the three-tick Thermite trace');
-advance(bioTarStatic.match, 0.3);
 assert.equal(bioTarStatic.secondary.slow, .24, 'Static Discharge must apply Bio-Tar to the secondary target');
-assert.ok(bioTarStatic.secondary.slowUntil > bioTarStatic.match.time + 1.65, 'the secondary Bio-Tar application must start a fresh full duration at impact');
+assert.equal(bioTarStatic.secondary.slowUntil, bioTarStatic.primary.slowUntil, 'the primary and chain hits apply Bio-Tar on the same frame');
 assert.equal(bioTarStatic.secondary.burn.left, 6, 'Static Discharge must apply a fresh Bio-Tar-extended Thermite trace');
 
 const terminalCreep = (wave) => ({ id: 1, hp: 1, maxHp: 1, progress: 0, baseSpeed: 0, completedLaps: 0, wave, weight: 1, traits: { homeostasis: 0, phaseSkip: 0 }, slowUntil: -Infinity, kineticUntil: -Infinity, adrenalineUntil: -Infinity });
@@ -372,7 +388,7 @@ function fluxFromFirstKill(multiplier) {
   advance(match, 0.05);
   return match.snapshot().players.human.earnedEnergy;
 }
-assert.equal(fluxFromFirstKill(1), killFluxForCreep(1, 0), 'the default live reward must match the browser rules');
+assert.equal(fluxFromFirstKill(1), liveKillFluxForCreep(1, 0), 'the default live reward must match the browser rules');
 assert.equal(fluxFromFirstKill(2), fluxFromFirstKill(1) * 2, 'a simulation reward override must actually affect kill Flux');
 
 function fourLateLapKills(rank) {

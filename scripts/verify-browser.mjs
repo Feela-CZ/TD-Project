@@ -5,8 +5,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FORTRESS } from '../web/turret-motion.mjs';
-import { offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
-import { RULES } from '../dist/core.mjs';
+import { offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, upgradeMaxRank } from '../dist/live.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -196,7 +195,7 @@ async function scenario(base, mobile, offline = false) {
       await page.waitForFunction(() => document.activeElement.dataset.node === 'damage');
     }
     await chooseFamily(page, 'Utility', press);
-    assert.deepEqual(await panel.locator('[data-families] button span').allTextContents(), ['Reserves', 'Control Nexus', 'Surge Core']);
+    assert.deepEqual(await panel.locator('[data-families] button span').allTextContents(), ['Reserves', 'Surge Core', 'Control Nexus']);
     await press(node('overdrive'));
     assert.equal(await cost(), 'Need 1 point.');
     await press(node('overdrive'));
@@ -206,6 +205,11 @@ async function scenario(base, mobile, offline = false) {
     assert.equal(await cost(), 'Unlock the basic upgrade first.');
     await press(node('orbitalBreach'));
     assert.equal(await name(), 'Orbital Breach');
+    const centers = await Promise.all(['overdrive', 'salvo', 'orbitalBreach'].map(async id => {
+      const { x, width } = await node(id).boundingBox();
+      return x + width / 2;
+    }));
+    assert.ok(centers.every(center => Math.abs(center - centers[0]) < 1), 'the central active path is vertical');
     assert.equal(await cost(), 'Reach rank 3 in this specialization first.');
     assert.equal(await panel.locator('.tree-node[aria-pressed="true"]').count(), 1);
     assert.equal(await panel.locator('[data-link][data-owned]').count(), 0);
@@ -599,6 +603,12 @@ async function verifyCritLabels(base) {
     await exposeMatch(page);
     await page.addInitScript(() => {
       window.critLabels = new Set();
+      window.dischargeStrokes = 0;
+      const stroke = CanvasRenderingContext2D.prototype.stroke;
+      CanvasRenderingContext2D.prototype.stroke = function (...args) {
+        if (this.canvas.id === 'arena' && this.strokeStyle === '#e5faff') window.dischargeStrokes++;
+        return stroke.apply(this, args);
+      };
       const fillText = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
         if (this.canvas.id === 'arena' && label.startsWith('Crit!')) window.critLabels.add(label);
@@ -627,7 +637,20 @@ async function verifyCritLabels(base) {
       match.random.next = () => rolls.shift() ?? 0;
     });
     await page.waitForFunction(() => window.critLabels.has('Crit! ×7'));
-    console.log('PASS: the mobile canvas shows a plain fixed crit and the actual 7× Entropy Vector roll.');
+    await page.evaluate(() => {
+      const match = window.aimingTestMatch;
+      const player = match.players.human;
+      player.tier2.crit.staticCharge = 5;
+      const target = player.creeps[0];
+      Object.assign(target, { progress:.5, baseSpeed:0, hp:10000 });
+      for (const [i, progress] of [.52, .55, .585].entries()) {
+        player.creeps.push({ ...structuredClone(target), id:800 + i, progress });
+      }
+      player.nextReadyAt = match.time;
+      match.random.next = () => 0;
+    });
+    await page.waitForFunction(() => window.dischargeStrokes > 0);
+    console.log('PASS: fixed and rolled crit labels, with a visible Static Discharge chain on the mobile canvas.');
   } finally {
     await page.close();
   }
@@ -645,23 +668,10 @@ async function verifyAiming(base) {
       player.tower.damage = 1;
       player.tier2.damage.multishot = 5;
       player.upgradePoints = 3;
-      player.energy = cost;
+      player.energy = cost - 1;
     }, fluxCost);
     const vector = page.locator('[data-node="vectorReversal"]');
-    const wave = ultimateUnlockWave('damage');
     await vector.click();
-    assert.equal(await vector.getAttribute('data-locked'), '');
-    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Available from Wave ' + wave + '.');
-    await vector.click();
-    assert.equal(await vector.getAttribute('data-owned'), null);
-    assert.equal(await page.locator('[data-panel-flux]').textContent(), fluxCost + ' Flux');
-    await page.evaluate(({wave, rules, cost}) => {
-      const match = window.aimingTestMatch;
-      match.time = (wave - 1) * rules.waveSeconds;
-      for (const spawns of Object.values(match.waveSpawns)) spawns.fill(rules.creepsPerWave, 1, wave);
-      for (const player of Object.values(match.players)) player.nextInterestAt = match.time + rules.interestIntervalSeconds;
-      match.players.human.energy = cost - 1;
-    }, {wave, rules:RULES, cost:fluxCost});
     await page.waitForFunction(() => document.querySelector('[data-node="vectorReversal"]').hasAttribute('data-unaffordable'));
     assert.equal(await vector.getAttribute('data-locked'), null);
     assert.equal(await vector.locator('small').textContent(), fluxCost + ' Flux');
@@ -674,6 +684,7 @@ async function verifyAiming(base) {
     await vector.click();
     assert.equal(await vector.locator('small').textContent(), 'Unlocked');
     assert.equal(await page.locator('#portrait-flux').textContent(), '0');
+    assert.match(await page.locator('#portrait-wave').textContent(), /^Wave 1 /);
     assert.equal(await page.locator('[data-panel-flux]').textContent(), '0 Flux');
     assert.equal(await page.evaluate(() => window.aimingTestMatch.players.human.upgradePoints), 3);
     await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 4; });
@@ -741,10 +752,10 @@ async function verifyAiming(base) {
     });
     const nexus = page.locator('[data-node="rewardFloor"]');
     await nexus.click();
-    assert.equal(await page.locator('[data-upgrade-effect]').textContent(), 'Widens the firing sector.');
+    assert.equal(await page.locator('[data-upgrade-effect]').textContent(), 'Slows Kethra inside the firing sector.');
     await nexus.click();
     assert.equal(await nexus.locator('small').textContent(), 'Max rank');
-    assert.equal(await page.locator('[data-upgrade-effect]').textContent(), 'Widens the firing sector.');
+    assert.equal(await page.locator('[data-upgrade-effect]').textContent(), 'Slows Kethra inside the firing sector.');
     console.log('PASS: keyboard and Tier III purchases, exact Ultimate link, and targeted ability aim, cancel and cast.');
   } finally {
     await page.close();
@@ -863,8 +874,9 @@ async function verifySoundtrack(base, offline = false) {
       return !media.paused && media.currentTime > 0 && media.currentSrc === new URL(track, document.baseURI).href;
     }, index);
 
-    assert.equal(await page.locator('#background-music').getAttribute('src'), null, 'soundtrack waits for a gesture');
     await showSettings();
+    await playingTrack(0);
+    assert.equal(await start.textContent(), 'Start match', 'music can play before the match');
     assert.equal(await music.isChecked(), true);
     assert.equal(await effects.isChecked(), true);
     assert.equal(await musicVolume.inputValue(), '16');

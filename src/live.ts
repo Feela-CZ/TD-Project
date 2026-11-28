@@ -6,24 +6,22 @@ export { authoredCreepHp, bossIncursionForWave, controlNexusRewardFloor, damageR
 
 function killzoneCoverage(player) {
   const rank = lvl(player, 'rewardFloor', 'expandedField');
-  return SIDE_ROOT_RANK_STATS.rewardFloor[player.tower.rewardFloor] + rankedValue(rank, KILLZONE_APERTURE);
+  return rankedValue(rank, KILLZONE_APERTURE);
 }
 
 const EPS = 1e-8; export const MAX_WAVES = 60;
 const matchWave = (time) => Math.min(MAX_WAVES, Math.floor((time + EPS) / RULES.waveSeconds) + 1);
-const ULTIMATE_FLUX_BASE_COST = 1950;
-const ULTIMATE_FLUX_RANK_STEP = 145;
+const ULTIMATE_FLUX_BASE_COST = 2250;
+const ULTIMATE_FLUX_RANK_STEP = 65;
 const ULTIMATE_FLUX_INCLUDED_RANKS = 13;
 export const offenseUltimateCost = (tier2Ranks) => ULTIMATE_FLUX_BASE_COST +
   Math.max(0, tier2Ranks - ULTIMATE_FLUX_INCLUDED_RANKS) * ULTIMATE_FLUX_RANK_STEP;
 export const ULTIMATE_POINT_COST = 3;
-const OFFENSE_ULTIMATE_WAVE = 30;
 export const UPGRADE_POINT_REQUIREMENTS = Object.freeze([36, 42, 55, 60, 68, 78, 90]);
-const LIVE_KILL_FLUX_BY_WAVE_BAND = Object.freeze([8, 8, 11, 14, 17, 20]);
+const LIVE_KILL_FLUX_BY_WAVE_BAND = Object.freeze([7, 8, 12, 17, 19, 21]);
 const INTEREST_BALANCE_LIMIT = 500;
 const SIDE_MAX_LEVEL = 3;
 const OFFENSE_ROOTS = ['damage', 'attackSpeed', 'crit'];
-export const ultimateUnlockWave = (root) => OFFENSE_ROOTS.includes(root) ? OFFENSE_ULTIMATE_WAVE : 1;
 export const upgradeCurrency = (root) => OFFENSE_ROOTS.includes(root) ? 'flux' : 'point';
 export const upgradePointCost = (tier) => tier === 3 ? ULTIMATE_POINT_COST : 1;
 export const killFluxForCreep = (wave, completedLaps) => killFluxByBand(wave, completedLaps, 0, LIVE_KILL_FLUX_BY_WAVE_BAND);
@@ -37,7 +35,7 @@ export const SIDE_ROOT_RANK_STATS = Object.freeze({
   speed: Object.freeze([0, .10, .20, .30]),
   maxHp: Object.freeze([0, .10, .20, .30]),
   interest: Object.freeze([0, 6, 12, 18]),
-  rewardFloor: Object.freeze([.30, .32, .34, .36]),
+  rewardFloor: Object.freeze([0, .08, .13, .18]),
   overdriveSpeed: Object.freeze([1, 1.5, 2, 2.5]),
   overdriveTargets: Object.freeze([1, 2, 3, 4])
 });
@@ -57,6 +55,8 @@ const COMBAT_RHYTHM_PER_STACK = Object.freeze([0, .004, .008, .012, .016, .02]);
 const TERMINAL_VECTOR_MULTIPLIER = Object.freeze([0, 2.2, 2.4, 2.6, 2.8, 3]);
 const STATIC_DISCHARGE_RANGE = Object.freeze([0, .02, .0275, .035, .0425, .05]);
 const STATIC_DISCHARGE_DAMAGE = Object.freeze([0, .15, .30, .45, .57, .70]);
+const STATIC_DISCHARGE_HOPS = Object.freeze([0, 1, 1, 2, 2, 3]);
+export const STATIC_DISCHARGE_FALLOFF = .5;
 const DISTRIBUTED_SHELL_SHARE = Object.freeze([0, .10, .30, .50]);
 const DISTRIBUTED_SHELL_RECIPIENT_CAP = Object.freeze([0, .06, .12, .18]);
 const FAILSAFE_COCOON_CHANCE = Object.freeze([0, .15, .50, 1]);
@@ -79,7 +79,7 @@ const ECHO_RESERVE_RELIEF = Object.freeze([0, .10, .20, .30]);
 const STRAIN_BATTERY_SHOTS = Object.freeze([0, 1, 2, 3]);
 const EXCESS_RECLAMATION_CAP = Object.freeze([0, 2, 4, 6]);
 const PAIN_TOLERANCE_CAP = Object.freeze([0, 7, 16, 28]);
-const KILLZONE_APERTURE = Object.freeze([0, .02, .04, .06]);
+const KILLZONE_APERTURE = Object.freeze([.30, .34, .38, .42]);
 const ADRENALINE_SURGE_SPEED = Object.freeze([0, .30, .45, .60]);
 const ADRENALINE_SURGE_DURATION = Object.freeze([0, 3, 3.5, 4]);
 const SATURATION_BURST_MULTIPLIER = Object.freeze([0, 1.25, 1.375, 1.5]);
@@ -107,7 +107,7 @@ export const TIER2_RANK_STATS = Object.freeze({
   rhythm: [COMBAT_RHYTHM_PER_STACK],
   critChance: [DEADEYE_CHANCE],
   critMultiplier: [TERMINAL_VECTOR_MULTIPLIER],
-  staticCharge: [STATIC_DISCHARGE_RANGE, STATIC_DISCHARGE_DAMAGE],
+  staticCharge: [STATIC_DISCHARGE_RANGE, STATIC_DISCHARGE_DAMAGE, STATIC_DISCHARGE_HOPS],
   armorNet: [DISTRIBUTED_SHELL_SHARE, DISTRIBUTED_SHELL_RECIPIENT_CAP],
   emergency: [FAILSAFE_COCOON_CHANCE],
   swarm: [[0, ...Array.from({ length: SIDE_MAX_LEVEL }, (_, i) => sideTier2Value(i + 1, .06, .12))]],
@@ -131,7 +131,7 @@ export const ENTROPY_VECTOR_ODDS = Object.freeze([[3, .502], [4, .246], [5, .124
 export const UPGRADE_GROUPS = Object.freeze([
   { title: 'Offense', branch: 'tower', nodes: [['damage', 'Ordnance'], ['attackSpeed', 'Cadence'], ['crit', 'Precision']] },
   { title: 'Mutation', branch: 'mutation', nodes: [['armor', 'Carapace'], ['speed', 'Kinesis'], ['maxHp', 'Vital Mass']] },
-  { title: 'Utility', branch: 'tower', nodes: [['interest', 'Reserves'], ['rewardFloor', 'Control Nexus'], ['overdrive', 'Surge Core']] }
+  { title: 'Utility', branch: 'tower', nodes: [['interest', 'Reserves'], ['overdrive', 'Surge Core'], ['rewardFloor', 'Control Nexus']] }
 ]);
 const botRoots = (branch, node, count) => Array.from({ length: count }, () => ['r', branch, node]);
 const botTiers = (root, choice, count) => Array.from({ length: count }, () => ['t', root, choice]);
@@ -140,8 +140,8 @@ export const BOT_PROFILES = Object.freeze({
   balanced: Object.freeze({ label:'Balanced', plan:Object.freeze([
     ...botRoots('tower','damage',6), ...botRoots('tower','attackSpeed',6), ...botTiers('damage','reaper',5), ...botTiers('attackSpeed','burn',5),
     ...botRoots('tower','damage',3), ...botRoots('tower','attackSpeed',3), ...botTiers('damage','multishot',5), ...botTiers('attackSpeed','rhythm',3), botUltimate('damage','cullingEdict'),
-    ...botRoots('mutation','maxHp',1), ...botRoots('tower','rewardFloor',1), ...botRoots('mutation','armor',1), ...botRoots('tower','overdrive',1),
-    ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','biomass',3), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',3),
+    ...botRoots('mutation','maxHp',1), ...botRoots('tower','rewardFloor',1), ...botTiers('rewardFloor','expandedField',1), ...botRoots('tower','overdrive',1),
+    ...botTiers('rewardFloor','expandedField',1), ...botRoots('mutation','armor',1), ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','biomass',3), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',1),
     ...botRoots('mutation','armor',2), ...botTiers('armor','swarm',3), botUltimate('maxHp','scavengerInstinct'), ...botTiers('overdrive','salvo',3)
   ]) }),
   aggressive: Object.freeze({ label:'Aggressive', plan:Object.freeze([
@@ -188,7 +188,7 @@ const formationRoll = (random, chance, slots) => random.next() < 1 - Math.pow(1 
 
 export class LiveMatch {
   constructor(seed = 20260825, balanceConfig = {}) {
-    this.balanceConfig = { hpGrowthFromWave11:6,killFluxMultiplier:1,interestRateMultiplier:1,interestBase:.0025,interestCap:.008,interestCurvePower:1,tier1PriceMultiplier:1,tier2PriceMultiplier:1,tier1PriceStep:6,tier2PriceStep:8,botEnabled:true,botProfile:'balanced',soloProgression:false, ...balanceConfig };
+    this.balanceConfig = { hpGrowthFromWave11:5,killFluxMultiplier:1,interestRateMultiplier:1,interestBase:.0025,interestCap:.008,interestCurvePower:1,tier1PriceMultiplier:1,tier2PriceMultiplier:1,tier1PriceStep:8,tier2PriceStep:10,botEnabled:true,botProfile:'balanced',soloProgression:false, ...balanceConfig };
     this.random = new SeededRandom(seed); this.seed = seed; this.time = 0; this.nextSpawnIndex = 0; this.waveSpawns = { human:Array(MAX_WAVES+1).fill(0),bot:Array(MAX_WAVES+1).fill(0) }; this.waveStarts = { human:Array(MAX_WAVES+1).fill(null),bot:Array(MAX_WAVES+1).fill(null) }; this.morphology = { human:{},bot:{} }; this.nextPhaseAt = 3; this.botProfile = BOT_PROFILES[this.balanceConfig.botProfile] ? this.balanceConfig.botProfile : 'balanced'; this.botIndex = { flux:0, point:0 };
     this.botPlans = { flux:[], point:[] };
     for (const command of BOT_PROFILES[this.botProfile].plan) {
@@ -196,7 +196,7 @@ export class LiveMatch {
       this.botPlans[upgradeCurrency(kind === 'r' ? b : a)].push(command);
     }
     this.nextBotAt = 0;
-    this.result = null; this.message = 'Ready. Start the match.'; this.critFloats = []; this.players = { human: this.#player('human'), bot: this.#player('bot') }; this.mega = { human: false, bot: false };
+    this.result = null; this.message = 'Ready. Start the match.'; this.critFloats = []; this.dischargeArcs = []; this.players = { human: this.#player('human'), bot: this.#player('bot') }; this.mega = { human: false, bot: false };
   }
   restart() { Object.assign(this, new LiveMatch(this.seed, this.balanceConfig)); }
   #player(id) { return { id, energy: RULES.startingEnergy, earnedEnergy: 0, interestEnergy: 0, upgradePoints: 0, upgradePointsEarned: 0, upgradeProgress: 0, reclaimUntil: -Infinity, killFluxRemainder:0, interestFluxRemainder:0, permanentSpent:0, familyFirstAt:{}, focus:0,cascades:0, thermalFields:[], biomassCaches:[], breachScars:[],  pendingMeteors:[], tower: { damage:0,attackSpeed:0,crit:0,interest:0,rewardFloor:0,overdrive:0 }, mutations: { armor:0,speed:0,maxHp:0 }, tier2: emptyTier(), tier3: emptyTier3(), projectiles: [], activeTargetId: null, trackedTargetIds: { main: null, conjunction: null }, priorityMode:'default', manualStandby:false, nextReadyAt:0,nextConjunctionReadyAt:0,nextInterestAt:6,lastOverdriveAt:-Infinity,activeUsedAt:{adrenaline:-Infinity,salvo:-Infinity,phaseShield:-Infinity},ultimateUsedAt:{signalCorruption:-Infinity,nullifyingPurge:-Infinity,orbitalBreach:-Infinity,conjunctionSpheres:-Infinity},requiemReadyAt:-Infinity,chrysalisReadyAt:-Infinity,rhythmStacks:0,rhythmLast:-Infinity,killed:0,shots:0,purchaseLog:[],bioforgeContracts:{},wave60Started:false,wave60ClearedAt:null,tempoCharge:false,tempoQueued:null,tempoLastClearWave:0, creeps: [] }; }
@@ -207,16 +207,16 @@ export class LiveMatch {
     this.#move(delta); while (this.nextPhaseAt <= this.time + EPS) { this.#phase(); this.nextPhaseAt += 3; }
     this.#spawnDue(); this.#resolveTempo(); this.#spawnDue();
     for (const p of Object.values(this.players)) { while (p.nextInterestAt <= this.time + EPS) { this.#incomeTick(p); p.nextInterestAt += 6; } this.#homeostasis(p); this.#fire(p); }
-    this.#bot(); this.critFloats = this.critFloats.filter((x) => x.expiresAt > this.time); this.#terminal();
+    this.#bot(); this.critFloats = this.critFloats.filter((x) => x.expiresAt > this.time); this.dischargeArcs = this.dischargeArcs.filter((arc) => arc.expiresAt > this.time); this.#terminal();
   }
   #waveStart(id,wave){return this.waveStarts[id][wave]??(wave-1)*RULES.waveSeconds;}
   #spawnDue(){for(const id of Object.keys(this.players)){for(let wave=1;wave<=MAX_WAVES;wave++){const start=this.#waveStart(id,wave);if(start>this.time+EPS)continue;const due=Math.min(RULES.creepsPerWave,Math.floor((this.time-start)/(RULES.spawnWindowSeconds/(RULES.creepsPerWave-1))+EPS)+1);while(this.waveSpawns[id][wave]<due){const at=this.waveSpawns[id][wave]++;this.#spawn(id,wave,at);}}}this.nextSpawnIndex=Math.max(...Object.values(this.waveSpawns).map((waves)=>waves.reduce((sum,count)=>sum+count,0)));}
   #morphologyFor(id,wave){const existing=this.morphology[id][wave];if(existing)return existing;const source=this.#other(id),plan=Array(RULES.creepsPerWave).fill(null),abomination=hasUltimate(source,'aberrantGenesis'),swarm=lvl(source,'armor','swarm'),fission=hasUltimate(source,'fractalBrood'),signals=Array.from({length:RULES.creepsPerWave},()=>({abomination:abomination&&formationRoll(this.random,.04,10),chimera:swarm>0&&formationRoll(this.random,sideTier2Value(swarm,.06,.12),4),fission:fission&&this.random.next()<.12}));let cursor=0;while(cursor<RULES.creepsPerWave){const abomWindow=signals.slice(cursor,cursor+10);const chimeraWindow=signals.slice(cursor,cursor+4);if(abomination&&abomWindow.length===10&&abomWindow.some((signal)=>signal.abomination)){plan[cursor]={kind:'abomination',slots:10,parts:[{form:'abomination',hpRatio:10,speed:0.85,weight:10,reward:10,armorBonus:3,regen:.0075}]};for(let i=1;i<10;i++)plan[cursor+i]={skip:true};cursor+=10;continue;}if(swarm>0&&chimeraWindow.length===4&&chimeraWindow.some((signal)=>signal.chimera)){plan[cursor]={kind:'chimera',slots:4,parts:[{form:'chimera',hpRatio:4.4,speed:1,weight:4,reward:4}]};for(let i=1;i<4;i++)plan[cursor+i]={skip:true};cursor+=4;continue;}const signal=signals[cursor];if(signal.fission){const triple=this.random.next()>=.7,amount=triple?3:2;plan[cursor]={kind:triple?'fragment':'shard',slots:1,parts:Array.from({length:amount},()=>({form:triple?'fragment':'shard',hpRatio:1/amount,speed:triple?1.65:1.4,weight:1/amount,reward:1/amount,noMorph:true}))};}else plan[cursor]={kind:'ordinary',slots:1,parts:[{form:'kethra',hpRatio:1,speed:1,weight:1,reward:1}]};cursor++;}this.morphology[id][wave]=plan;return plan;}
   #spawn(id,wave,at) { const defender=this.players[id],source=this.#other(id),descriptor=this.#morphologyFor(id,wave)[at];if(!descriptor||descriptor.skip)return;const contracts=source.bioforgeContracts[wave]??{};if(at===0){if(contracts.chimera)this.#spawnPart(defender,source,wave,at,{form:'contract-chimera',hpRatio:4.4,speed:1,weight:0,reward:0,noReward:true,contract:'chimera'},contracts,90);if(contracts.abomination)this.#spawnPart(defender,source,wave,at,{form:'contract-abomination',hpRatio:10,speed:.85,weight:0,reward:0,noReward:true,armorBonus:3,regen:.0075,contract:'abomination'},contracts,91);}for(let index=0;index<descriptor.parts.length;index++)this.#spawnPart(defender,source,wave,at,descriptor.parts[index],contracts,index);if(wave===60)defender.wave60Started=true;}
-  #spawnPart(defender,source,wave,at,part,contracts,index){const boss=bossIncursionForWave(wave),authored=wave<=10?authoredCreepHp(wave):authoredCreepHp(10)+this.balanceConfig.hpGrowthFromWave11*(wave-10),baseHp=authored*(1+rankedValue(source.mutations.maxHp,SIDE_ROOT_RANK_STATS.maxHp)),contractHp=contracts.hp?1.2:1,maxHp=baseHp*contractHp*part.hpRatio*(1+(boss?.hp??0)),nativeBaseSpeed=(1+rankedValue(source.mutations.speed,SIDE_ROOT_RANK_STATS.speed))/60*part.speed,baseSpeed=nativeBaseSpeed*(contracts.speed?1.15:1)*(1+(boss?.speed??0)),baseArmor=rankedValue(source.mutations.armor,SIDE_ROOT_RANK_STATS.armor),identityArmor=part.armorBonus??0,bossArmor=boss?.armor??0,id=(wave-1)*1000+at*20+index+1;defender.creeps.push({id,hp:maxHp,maxHp,baseMaxHp:baseHp*part.hpRatio,progress:0,baseSpeed,nativeBaseSpeed,completedLaps:0,wave,weight:part.weight,reward:part.reward,boss:boss?.id??null,form:part.form,noReward:!!part.noReward,contract:part.contract??null,contractSiege:0,traits:{armor:baseArmor+(contracts.armor?2:0)+identityArmor+bossArmor,baseArmor,identityArmor,armorBonus:(contracts.armor?2:0)+identityArmor+bossArmor,armorNet:lvl(source,'armor','armorNet'),burden:hasUltimate(source,'burdenMatrix'),emergency:lvl(source,'armor','emergency'),chrysalis:hasUltimate(source,'chrysalisRebirth'),brood:hasUltimate(source,'broodFracture'),inertial:lvl(source,'speed','inertial'),inertiaBuffer:hasUltimate(source,'inertiaBuffer'),kinetic:lvl(source,'speed','kinetic'),pressureDrive:hasUltimate(source,'pressureDrive'),phaseSkip:lvl(source,'speed','phaseSkip'),reconstruction:lvl(source,'maxHp','reconstruction'),apex:hasUltimate(source,'apexAscension'),biomass:lvl(source,'maxHp','biomass'),scavenger:hasUltimate(source,'scavengerInstinct'),homeostasis:lvl(source,'maxHp','homeostasis'),regen:part.regen??0},slowUntil:-Infinity,slow:0,kineticUntil:-Infinity,kinetic:0,kineticStored:0,phaseUntil:-Infinity,phaseMiss:0,adrenalineUntil:-Infinity,adrenaline:0,driveStacks:0,driveUntil:-Infinity,arcStopUntil:-Infinity,arcRecoverUntil:-Infinity,arcProtectedUntil:-Infinity,inertiaPeak:0,inertiaPeakUntil:-Infinity,chrysalisUntil:-Infinity,chrysalisStart:-Infinity,chrysalisFromHp:0,apexStages:0,imprintUntil:-Infinity,imprintArmor:0,imprintSpeed:0,emergencyUsed:false,failsafeDeprioritized:false,safeToken:false,safeUntil:-Infinity,burn:null});}
+  #spawnPart(defender,source,wave,at,part,contracts,index){const boss=bossIncursionForWave(wave),authored=wave<=10?authoredCreepHp(wave,10):authoredCreepHp(10,10)+this.balanceConfig.hpGrowthFromWave11*(wave-10),baseHp=authored*(1+rankedValue(source.mutations.maxHp,SIDE_ROOT_RANK_STATS.maxHp)),contractHp=contracts.hp?1.2:1,maxHp=baseHp*contractHp*part.hpRatio*(1+(boss?.hp??0)),nativeBaseSpeed=(1+rankedValue(source.mutations.speed,SIDE_ROOT_RANK_STATS.speed))/60*part.speed,baseSpeed=nativeBaseSpeed*(contracts.speed?1.15:1)*(1+(boss?.speed??0)),baseArmor=rankedValue(source.mutations.armor,SIDE_ROOT_RANK_STATS.armor),identityArmor=part.armorBonus??0,bossArmor=boss?.armor??0,id=(wave-1)*1000+at*20+index+1;defender.creeps.push({id,hp:maxHp,maxHp,baseMaxHp:baseHp*part.hpRatio,progress:0,baseSpeed,nativeBaseSpeed,completedLaps:0,wave,weight:part.weight,reward:part.reward,boss:boss?.id??null,form:part.form,noReward:!!part.noReward,contract:part.contract??null,contractSiege:0,traits:{armor:baseArmor+(contracts.armor?2:0)+identityArmor+bossArmor,baseArmor,identityArmor,armorBonus:(contracts.armor?2:0)+identityArmor+bossArmor,armorNet:lvl(source,'armor','armorNet'),burden:hasUltimate(source,'burdenMatrix'),emergency:lvl(source,'armor','emergency'),chrysalis:hasUltimate(source,'chrysalisRebirth'),brood:hasUltimate(source,'broodFracture'),inertial:lvl(source,'speed','inertial'),inertiaBuffer:hasUltimate(source,'inertiaBuffer'),kinetic:lvl(source,'speed','kinetic'),pressureDrive:hasUltimate(source,'pressureDrive'),phaseSkip:lvl(source,'speed','phaseSkip'),reconstruction:lvl(source,'maxHp','reconstruction'),apex:hasUltimate(source,'apexAscension'),biomass:lvl(source,'maxHp','biomass'),scavenger:hasUltimate(source,'scavengerInstinct'),homeostasis:lvl(source,'maxHp','homeostasis'),regen:part.regen??0},slowUntil:-Infinity,slow:0,kineticUntil:-Infinity,kinetic:0,kineticStored:0,phaseUntil:-Infinity,phaseMiss:0,adrenalineUntil:-Infinity,adrenaline:0,driveStacks:0,driveUntil:-Infinity,arcStopUntil:-Infinity,arcRecoverUntil:-Infinity,arcProtectedUntil:-Infinity,inertiaPeak:0,inertiaPeakUntil:-Infinity,chrysalisUntil:-Infinity,chrysalisStart:-Infinity,chrysalisFromHp:0,apexStages:0,imprintUntil:-Infinity,imprintArmor:0,imprintSpeed:0,emergencyUsed:false,failsafeDeprioritized:false,safeToken:false,safeUntil:-Infinity,burn:null});}
   #resolveTempo(){for(const p of Object.values(this.players)){const queued=p.tempoQueued;if(!queued||this.waveSpawns[queued.target][queued.wave]>0)continue;if(this.waveSpawns[queued.target][queued.wave-1]<RULES.creepsPerWave)continue;this.waveStarts[queued.target][queued.wave]=this.time;p.tempoQueued=null;if(p.id==='human')this.#set(`Tempo Charge released: Bot Incursion ${queued.wave} is incoming early.`);}}
   #speed(c) { if(c.chrysalisUntil>this.time)return 0;const drive=c.driveUntil>this.time?c.driveStacks*.025:0,imprint=c.imprintUntil>this.time?c.imprintSpeed:0,raw=c.baseSpeed*(c.slowUntil>this.time?1-c.slow:1)*(c.kineticUntil>this.time?1+c.kinetic:1)*(c.adrenalineUntil>this.time?1+c.adrenaline:1)*(1+drive+imprint);if(c.arcStopUntil>this.time)return 0;if(c.arcRecoverUntil>this.time)return raw*clamp((this.time-c.arcStopUntil)/1.35,0,1);return raw; }
-  #move(d) { for (const p of Object.values(this.players)){p.breachScars=p.breachScars.filter((scar)=>scar.end>this.time);for (const c of p.creeps) { if(c.hp<=0)continue;this.#scar(p,c);if(c.imprintUntil<=this.time&&c.imprintHpBonus){const ratio=c.hp/c.maxHp;c.maxHp-=c.imprintHpBonus;c.hp=c.maxHp*ratio;c.imprintHpBonus=0;}if(c.chrysalisUntil>this.time){const progress=clamp((this.time-c.chrysalisStart)/4,0,1);c.hp=Math.max(c.hp,c.chrysalisFromHp+(c.maxHp*.4-c.chrysalisFromHp)*progress);continue;}const n=c.progress+this.#speed(c)*d,laps=Math.floor(n+EPS),nextProgress=n-laps;if(c.failsafeDeprioritized&&!this.#sector(p,nextProgress))c.failsafeDeprioritized=false;c.progress=nextProgress;if(laps){for(let lap=0;lap<laps;lap++)this.#lap(p,c);c.completedLaps+=laps;c.emergencyUsed=false;} } }}
+  #move(d) { for (const p of Object.values(this.players)){p.breachScars=p.breachScars.filter((scar)=>scar.end>this.time);for (const c of p.creeps) { if(c.hp<=0)continue;this.#scar(p,c);if(c.imprintUntil<=this.time&&c.imprintHpBonus){const ratio=c.hp/c.maxHp;c.maxHp-=c.imprintHpBonus;c.hp=c.maxHp*ratio;c.imprintHpBonus=0;}if(c.chrysalisUntil>this.time){const progress=clamp((this.time-c.chrysalisStart)/4,0,1);c.hp=Math.max(c.hp,c.chrysalisFromHp+(c.maxHp*.4-c.chrysalisFromHp)*progress);continue;}const nexusSlow=this.#sector(p,c.progress)?rankedValue(p.tower.rewardFloor,SIDE_ROOT_RANK_STATS.rewardFloor):0,n=c.progress+this.#speed(c)*(1-nexusSlow)*d,laps=Math.floor(n+EPS),nextProgress=n-laps;if(c.failsafeDeprioritized&&!this.#sector(p,nextProgress))c.failsafeDeprioritized=false;c.progress=nextProgress;if(laps){for(let lap=0;lap<laps;lap++)this.#lap(p,c);c.completedLaps+=laps;c.emergencyUsed=false;} } }}
   #scar(defender,c){for(const scar of defender.breachScars){if(!scar.remote||Math.abs(c.progress-scar.progress)>.04)continue;const caster=this.players[scar.casterId],source=this.#other(defender.id);if(caster.id!==source.id)continue;if(c.imprintUntil<=this.time){const ratio=c.hp/c.maxHp,armor=c.traits.baseArmor*.05,speed=rankedValue(source.mutations.speed,SIDE_ROOT_RANK_STATS.speed),hp=rankedValue(source.mutations.maxHp,SIDE_ROOT_RANK_STATS.maxHp);c.imprintArmor=armor;c.imprintSpeed=speed;if(hp){c.imprintHpBonus=c.maxHp*hp;c.maxHp+=c.imprintHpBonus;c.hp=c.maxHp*ratio;}}c.imprintUntil=this.time+5;}}
   #lap(defender,c){if(c.contract){c.contractSiege=Math.min(c.contract==='abomination'?10:4,c.contractSiege+2);}if(c.traits.apex&&c.apexStages<5){c.apexStages++;const before=c.maxHp;c.maxHp*=1.1;c.hp+=before*.1;const companion=mutationCompanion(this.#other(defender.id),'maxHp');if(companion==='armor'){c.traits.armor+=.6;c.traits.armorBonus+=.6;}if(companion==='speed'){c.baseSpeed*=1.075;}}if(c.traits.reconstruction)c.hp=Math.min(c.maxHp,c.hp+c.maxHp*rankedValue(c.traits.reconstruction,REGROWTH_RESTORE));}
   #phase() { for(const p of Object.values(this.players))for(const c of p.creeps){const l=c.traits.phaseSkip;if(!l||c.hp<=0||this.random.next()>=rankedValue(l,PHASE_CURL_CHANCE))continue;const n=c.progress+rankedValue(l,PHASE_CURL_DISTANCE),laps=Math.floor(n+EPS);c.progress=n-laps;if(laps){c.completedLaps+=laps;c.emergencyUsed=false;}} }
@@ -260,7 +260,46 @@ export class LiveMatch {
   #armor(c){const base=c.traits.armor*.05,l=c.traits.inertial;if(!l)return clamp(base+(c.burdenBonus??0)+(c.imprintUntil>this.time?c.imprintArmor:0),0,.9);const above=Math.max(0,this.#speed(c)/c.baseSpeed-1)*100,current=Math.min(momentumPlatingCap(l),above*momentumPlatingPerSpeed(l));if(c.traits.inertiaBuffer){if(current>c.inertiaPeak){c.inertiaPeak=current;c.inertiaPeakUntil=this.time+4;}else if(c.inertiaPeakUntil+1>this.time&&c.inertiaPeak>current){const stored=this.time<=c.inertiaPeakUntil?c.inertiaPeak:c.inertiaPeak*(1-(this.time-c.inertiaPeakUntil));return clamp(base+Math.max(current,stored)+(c.burdenBonus??0)+(c.imprintUntil>this.time?c.imprintArmor:0),0,.9);}}return clamp(base+current+(c.burdenBonus??0)+(c.imprintUntil>this.time?c.imprintArmor:0),0,.9);}
   #applySlow(c,slow,duration){if(c.slowUntil<=this.time||slow>=c.slow)c.slow=slow;c.slowUntil=Math.max(c.slowUntil,this.time+duration);}
   #stagger(c){if(this.time<c.arcProtectedUntil)return;c.arcProtectedUntil=this.time+2;c.arcStopUntil=this.time+.15;c.arcRecoverUntil=this.time+1.5;}
-  #effects(p,c,q,final){const bioTar=lvl(p,'damage','cryo');if(bioTar){const halo=hasUltimate(p,'bioTarHalo')&&q.physical;if(halo){this.#applySlow(c,.36,2);for(const other of p.creeps)if(other.id!==c.id&&other.hp>0&&Math.abs(other.progress-c.progress)<=.03)this.#applySlow(other,.24,2);}else this.#applySlow(c,rankedValue(bioTar,BIO_TAR_SLOW),rankedValue(bioTar,BIO_TAR_DURATION));}const burn=lvl(p,'attackSpeed','burn');if(burn)c.burn={damage:final*rankedValue(burn,THERMITE_TICK_DAMAGE),left:3+(bioTar?rankedValue(bioTar,BIO_TAR_THERMITE_TICKS):0),at:this.time+.5};if(q.arc)this.#stagger(c);const s=lvl(p,'crit','staticCharge');if(q.crit&&s&&q.static!==false){if(hasUltimate(p,'arcStagger'))this.#stagger(c);const n=p.creeps.filter((x)=>x.id!==c.id&&x.hp>0&&Math.abs(x.progress-c.progress)<=staticDischargeRange(s)).sort((a,b)=>Math.abs(a.progress-c.progress)-Math.abs(b.progress-c.progress)||a.id-b.id)[0];if(n)this.#shot(p,n,{multiplier:staticDischargeDamage(s),noMulti:true,noRhythm:true,static:false,arc:hasUltimate(p,'arcStagger')});}}
+  #effects(p, c, q, final) {
+    const bioTar = lvl(p, 'damage', 'cryo');
+    if (bioTar) {
+      if (hasUltimate(p, 'bioTarHalo') && q.physical) {
+        this.#applySlow(c, .36, 2);
+        for (const other of p.creeps) {
+          if (other.id !== c.id && other.hp > 0 && Math.abs(other.progress - c.progress) <= .03) this.#applySlow(other, .24, 2);
+        }
+      } else this.#applySlow(c, rankedValue(bioTar, BIO_TAR_SLOW), rankedValue(bioTar, BIO_TAR_DURATION));
+    }
+    const burn = lvl(p, 'attackSpeed', 'burn');
+    if (burn) c.burn = {
+      damage:final * rankedValue(burn, THERMITE_TICK_DAMAGE),
+      left:3 + (bioTar ? rankedValue(bioTar, BIO_TAR_THERMITE_TICKS) : 0),
+      at:this.time + .5
+    };
+    if (q.arc) this.#stagger(c);
+    const discharge = lvl(p, 'crit', 'staticCharge');
+    if (q.crit && discharge && q.static !== false) this.#discharge(p, c, q, discharge);
+  }
+  #discharge(p, origin, shot, rank) {
+    const stagger = hasUltimate(p, 'arcStagger');
+    if (stagger) this.#stagger(origin);
+    const range = staticDischargeRange(rank);
+    const seen = new Set([origin.id]);
+    const path = [{id:origin.id, progress:origin.progress}];
+    let from = origin;
+    let damage = shot.damage / (shot.critMultiplier ?? shot.rolledCritMultiplier ?? 2) * staticDischargeDamage(rank);
+    for (let hop = 0; hop < rankedValue(rank, STATIC_DISCHARGE_HOPS); hop++) {
+      const next = p.creeps.filter(c => c.hp > 0 && c.chrysalisUntil <= this.time && !seen.has(c.id) && Math.abs(c.progress - from.progress) <= range)
+        .sort((a, b) => Math.abs(a.progress - from.progress) - Math.abs(b.progress - from.progress) || a.id - b.id)[0];
+      if (!next) break;
+      seen.add(next.id);
+      path.push({id:next.id, progress:next.progress});
+      this.#packet(p, next, {damage, primary:true, physical:false, arc:stagger});
+      from = next;
+      damage *= STATIC_DISCHARGE_FALLOFF;
+    }
+    if (path.length > 1) this.dischargeArcs.push({ player:p.id, path, startedAt:this.time, expiresAt:this.time + .24 });
+  }
   #kill(p,c,q,overkill){if(q.physical&&!q.final&&c.burn&&hasUltimate(p,'thermalRupture')){const damage=this.#baseRound(p)*.75;for(const other of p.creeps)if(other.id!==c.id&&other.hp>0&&Math.abs(other.progress-c.progress)<=.03)this.#packet(p,other,{damage,final:true,physical:false});const fieldDamage=this.#baseRound(p)*.02,existing=p.thermalFields.find((field)=>Math.abs(field.progress-c.progress)<=.03);if(existing){existing.damage=Math.max(existing.damage,fieldDamage);existing.end=Math.max(existing.end,this.time+3);}else p.thermalFields.push({progress:c.progress,damage:fieldDamage,next:this.time+.1,end:this.time+3});}const reclaim=lvl(p,'interest','recovery');if(reclaim&&overkill>=30)p.reclaimUntil=this.time+(hasUltimate(p,'capitalPunishment')?12:8);if(c.form==='chimera'&&c.traits.brood)this.#brood(p,c);const req=lvl(p,'attackSpeed','requiem');if(q.physical&&!q.final&&!q.noRequiem&&req&&overkill&&this.time+EPS>=p.requiemReadyAt){p.requiemReadyAt=this.time+2;let d=overkill*rankedValue(req,REQUIEM_TRANSFER),seen=new Set([c.id]),limit=hasUltimate(p,'funeralCircuit')&&offenseCompanion(p,'attackSpeed')==='crit'?3:req===TIER2_MAX_LEVEL?2:1;for(let i=0;i<limit&&d>0;i++){const next=this.#targets(p).find((x)=>!seen.has(x.id));if(!next)break;seen.add(next.id);const result=this.#packet(p,next,{damage:d,final:true,physical:false,noRequiem:true});if(!result.dead||i===limit-1)break;d=result.overkill;}}}
   #brood(defender,c){const source=this.#other(defender.id),before=defender.creeps.length;for(let i=0;i<4;i++)this.#spawnPart(defender,source,c.wave,19,{form:'brood',hpRatio:1,speed:1,weight:1,reward:0,noReward:true}, {},120+i);for(const child of defender.creeps.slice(before)){child.progress=c.progress;child.completedLaps=c.completedLaps;}}
   #cleanup(){for(const p of Object.values(this.players)){for(let i=p.creeps.length-1;i>=0;i--){const c=p.creeps[i];if(c.hp>0)continue;const reward=c.noReward?0:killFluxForCreep(c.wave,c.completedLaps)*c.reward*this.balanceConfig.killFluxMultiplier;this.#credit(p,reward);this.#awardUpgradeProgress(p,c);p.killed+=c.weight;if(p.activeTargetId===c.id)p.activeTargetId=null;const b=c.traits.biomass,targets=b?p.creeps.filter((x)=>x.id!==c.id&&x.hp>0&&this.#sector(p,x.progress)):[];if(targets.length){let pool=c.maxHp*rankedValue(b,BIOMASS_POOL_SHARE);const injured=targets.filter((x)=>x.hp<x.maxHp);const recipients=injured.length?injured:targets;for(const target of recipients){const amount=Math.min(pool/recipients.length,target.maxHp-target.hp);target.hp+=amount;pool-=amount;}if(c.traits.scavenger&&pool>EPS)p.biomassCaches.push({progress:c.progress,reserve:pool,end:this.time+4});}p.creeps.splice(i,1);}const clearedWave=this.waveSpawns[p.id].reduce((latest,count,wave)=>count===RULES.creepsPerWave?wave:latest,0);if(!p.creeps.length&&clearedWave>p.tempoLastClearWave){p.tempoLastClearWave=clearedWave;if(!p.tempoCharge&&!p.tempoQueued){p.tempoCharge=true;if(p.id==='human')this.#set('Tempo Charge acquired: your field is clear.');}}}}
@@ -281,7 +320,7 @@ export class LiveMatch {
     }
     return terminalVectorMultiplier(lvl(p, 'crit', 'critMultiplier')) || 2;
   }
-  #shot(p,target,opt={}){const reaper=lvl(p,'damage','reaper'),steps=Math.min(9,Math.floor(Math.max(0,1-target.hp/target.maxHp)*10)),boost=reaper?1+steps*tier2Value(reaper,.03,.05):1,deadeye=lvl(p,'crit','critChance');let virtualPrecision=0;if(hasUltimate(p,'funeralCircuit')&&offenseCompanion(p,'attackSpeed')==='crit')virtualPrecision=.3;const chance=tierValue(p.tower.crit,0,.3,TIER1_MAX_LEVEL)+virtualPrecision+deadeyeChance(deadeye),crit=!opt.noCrit&&(opt.forceCrit||this.random.next()<chance),mult=crit?this.#criticalMultiplier(p):1,overclock=hasUltimate(p,'overclockProtocol')?.3:1,damage=opt.precomputedDamage??this.#baseRound(p)*boost*overclock*(opt.multiplier??1)*mult,forceMiss=p.disturbance?.end>this.time&&p.disturbance.type==='crit'&&this.random.next()<.5;const rolledCritMultiplier=crit&&opt.precomputedDamage==null&&hasUltimate(p,'entropyVector')?mult:null;p.projectiles.push({targetId:target.id,firedAt:this.time,impactAt:this.time+.25,damage,crit,rolledCritMultiplier,forceMiss,overdrive:!!opt.overdrive,physical:true,primary:true,static:opt.static,arc:!!opt.arc,final:false,source:opt.battery?'battery':'tower',splitExtra:!!opt.splitExtra,cascade:!!opt.cascade});p.shots++;if(!opt.noRhythm){const credit=hasUltimate(p,'overclockProtocol')?1/3:1;p.rhythmStacks=Math.min(20,this.#rhythmStacks(p)+credit);p.rhythmLast=this.time;}const m=lvl(p,'damage','multishot');if(!opt.noMulti&&m){let candidates=this.#targets(p).filter((c)=>c.id!==target.id);if(p.signalUntil>this.time&&candidates.length>1)candidates=candidates.filter((c)=>c.id!==p.lastSelectedTarget).concat(candidates.filter((c)=>c.id===p.lastSelectedTarget));const targets=hasUltimate(p,'vectorReversal')?candidates.sort((a,b)=>b.progress-a.progress||a.id-b.id):candidates;let fired=0;for(const proc of splitVolleyChances(m))if(this.random.next()<proc)this.#shot(p,targets[fired++]??target,{noMulti:true,overdrive:opt.overdrive,splitExtra:true});}}
+  #shot(p,target,opt={}){const reaper=lvl(p,'damage','reaper'),steps=Math.min(9,Math.floor(Math.max(0,1-target.hp/target.maxHp)*10)),boost=reaper?1+steps*tier2Value(reaper,.03,.05):1,deadeye=lvl(p,'crit','critChance');let virtualPrecision=0;if(hasUltimate(p,'funeralCircuit')&&offenseCompanion(p,'attackSpeed')==='crit')virtualPrecision=.3;const chance=tierValue(p.tower.crit,0,.3,TIER1_MAX_LEVEL)+virtualPrecision+deadeyeChance(deadeye),crit=!opt.noCrit&&(opt.forceCrit||this.random.next()<chance),mult=crit?this.#criticalMultiplier(p):1,overclock=hasUltimate(p,'overclockProtocol')?.3:1,damage=opt.precomputedDamage??this.#baseRound(p)*boost*overclock*(opt.multiplier??1)*mult,forceMiss=p.disturbance?.end>this.time&&p.disturbance.type==='crit'&&this.random.next()<.5;const rolledCritMultiplier=crit&&opt.precomputedDamage==null&&hasUltimate(p,'entropyVector')?mult:null;p.projectiles.push({targetId:target.id,firedAt:this.time,impactAt:this.time+.25,damage,crit,critMultiplier:mult,rolledCritMultiplier,forceMiss,overdrive:!!opt.overdrive,physical:true,primary:true,static:opt.static,arc:!!opt.arc,final:false,source:opt.battery?'battery':'tower',splitExtra:!!opt.splitExtra,cascade:!!opt.cascade});p.shots++;if(!opt.noRhythm){const credit=hasUltimate(p,'overclockProtocol')?1/3:1;p.rhythmStacks=Math.min(20,this.#rhythmStacks(p)+credit);p.rhythmLast=this.time;}const m=lvl(p,'damage','multishot');if(!opt.noMulti&&m){let candidates=this.#targets(p).filter((c)=>c.id!==target.id);if(p.signalUntil>this.time&&candidates.length>1)candidates=candidates.filter((c)=>c.id!==p.lastSelectedTarget).concat(candidates.filter((c)=>c.id===p.lastSelectedTarget));const targets=hasUltimate(p,'vectorReversal')?candidates.sort((a,b)=>b.progress-a.progress||a.id-b.id):candidates;let fired=0;for(const proc of splitVolleyChances(m))if(this.random.next()<proc)this.#shot(p,targets[fired++]??target,{noMulti:true,overdrive:opt.overdrive,splitExtra:true});}}
   #cascade(p){const targets=this.#targets(p);if(!targets.length){p.focus=20;return;}const count=Math.min(5,targets.length),mult=this.#criticalMultiplier(p),virtual=Array.from({length:5-count},()=>this.#baseRound(p)).reduce((sum,value)=>sum+value,0);for(let i=0;i<count;i++){const raw=this.#baseRound(p),damage=i===0?(raw+mult*virtual)*mult:raw*mult;this.#shot(p,targets[i],{forceCrit:true,cascade:true,noMulti:true,noRhythm:true,precomputedDamage:damage});}}
   #rhythmStacks(p){return this.time-p.rhythmLast>2?0:p.rhythmStacks;}
   #rate(p,od){const rhythm=lvl(p,'attackSpeed','rhythm'),bonus=this.#rhythmStacks(p)*combatRhythmPerStack(rhythm),overclock=hasUltimate(p,'overclockProtocol')?3:1;let disturbed=1;if(p.disturbance?.end>this.time&&p.disturbance.type==='attackSpeed')disturbed=.5;return RULES.baseShotsPerSecond*(1+tierValue(p.tower.attackSpeed,0,.6,TIER1_MAX_LEVEL)+bonus)*od.speed*overclock*disturbed;}
@@ -344,7 +383,7 @@ export class LiveMatch {
     return Math.round(base * this.balanceConfig.tier1PriceMultiplier);
   }
   #tier2Cost(p) {
-    const base = 60 + tier2Purchases(p) * this.balanceConfig.tier2PriceStep;
+    const base = 80 + tier2Purchases(p) * this.balanceConfig.tier2PriceStep;
     return Math.round(base * this.balanceConfig.tier2PriceMultiplier);
   }
   #root(id, branch, node, quiet) {
@@ -377,8 +416,6 @@ export class LiveMatch {
     const specialization = TIER2_FAMILIES[root][TIER3_FAMILIES[root].indexOf(known)].id;
     if (lvl(p, root, specialization) !== upgradeMaxRank(root, 2)) return this.#reject('This Ultimate requires the full matching specialization.', quiet);
     if (hasUltimateInBranch(p, root)) return this.#reject('One Ultimate is already committed in this branch.', quiet);
-    const unlockWave = ultimateUnlockWave(root);
-    if (matchWave(this.time) < unlockWave) return this.#reject('Available from Wave ' + unlockWave + '.', quiet);
     if (!this.#spendOnUpgrade(p, root, 3, quiet, known.label)) return false;
     p.tier3[root][choice] = 1;
     return true;
@@ -439,5 +476,5 @@ export class LiveMatch {
     }, 0);
   }
   #set(x) { this.message = x; }
-  snapshot(){const copy=(p)=>{const rate=this.#interestRate();return{id:p.id,energy:p.energy,earnedEnergy:p.earnedEnergy,interestEnergy:p.interestEnergy,upgradePoints:p.upgradePoints,upgradeProgress:p.upgradeProgress,upgradePointTarget:upgradePointTarget(p.upgradePointsEarned),permanentSpent:p.permanentSpent,focus:p.focus,cascades:p.cascades,nextInterestIn:Math.max(0,p.nextInterestAt-this.time),interestRate:rate,nextInterestEstimate:Math.min(p.energy,INTEREST_BALANCE_LIMIT)*rate,combat:this.#combat(p),killzoneCoverage:killzoneCoverage(p),tier1Purchases:tier1Purchases(p),tier2Purchases:tier2Purchases(p),nextTier1Cost:this.#tier1Cost(p),nextTier2Cost:this.#tier2Cost(p),nextUltimateFluxCost:offenseUltimateCost(tier2Purchases(p)),tower:{...p.tower},mutations:{...p.mutations},tier2:structuredClone(p.tier2),tier3:structuredClone(p.tier3),priorityMode:p.priorityMode,activeTargetId:p.activeTargetId,hasTargetInRange:p.creeps.some((c)=>this.#canTarget(p,c)||this.#canTarget(p,c,'conjunction')),conjunctionUntil:p.conjunctionUntil??-Infinity,conjunctionZone:p.conjunctionZone?{...p.conjunctionZone}:null,breachScars:p.breachScars.map((scar)=>({...scar})),pendingMeteors:p.pendingMeteors.map((meteor)=>({...meteor})),bioforgeContracts:structuredClone(p.bioforgeContracts),purchaseLog:p.purchaseLog.slice(-8),creeps:p.creeps.map((c)=>({...c,burn:c.burn?{...c.burn}:null})),projectiles:p.projectiles.map((q)=>({...q})),killed:p.killed,shots:p.shots,load:this.#load(p),overloadCap:this.#overloadCap(p),tempoCharge:p.tempoCharge,tempoQueued:!!p.tempoQueued,overdriveRemaining:Math.max(0,4-(this.time-p.lastOverdriveAt)),overdriveCooldown:Math.max(0,120-(this.time-p.lastOverdriveAt)),activeCooldowns:{adrenaline:Math.max(0,42-(this.time-p.activeUsedAt.adrenaline)),salvo:Math.max(0,48-(this.time-p.activeUsedAt.salvo)),phaseShield:Math.max(0,60-(this.time-p.activeUsedAt.phaseShield))},ultimateCooldowns:{signalCorruption:Math.max(0,70-(this.time-p.ultimateUsedAt.signalCorruption)),nullifyingPurge:Math.max(0,80-(this.time-p.ultimateUsedAt.nullifyingPurge)),orbitalBreach:Math.max(0,75-(this.time-p.ultimateUsedAt.orbitalBreach)),conjunctionSpheres:Math.max(0,90-(this.time-p.ultimateUsedAt.conjunctionSpheres))},wave60ClearedAt:p.wave60ClearedAt};};return{time:this.time,wave:matchWave(this.time),nextIncursionIn:RULES.waveSeconds-this.time%RULES.waveSeconds,nextSpawnIndex:this.nextSpawnIndex,result:this.result,message:this.message,critFloats:this.critFloats.map((x)=>({...x})),rules:RULES,maxWaves:60,players:{human:copy(this.players.human),bot:copy(this.players.bot)}};}
+  snapshot(){const copy=(p)=>{const rate=this.#interestRate();return{id:p.id,energy:p.energy,earnedEnergy:p.earnedEnergy,interestEnergy:p.interestEnergy,upgradePoints:p.upgradePoints,upgradeProgress:p.upgradeProgress,upgradePointTarget:upgradePointTarget(p.upgradePointsEarned),permanentSpent:p.permanentSpent,focus:p.focus,cascades:p.cascades,nextInterestIn:Math.max(0,p.nextInterestAt-this.time),interestRate:rate,nextInterestEstimate:Math.min(p.energy,INTEREST_BALANCE_LIMIT)*rate,combat:this.#combat(p),killzoneCoverage:killzoneCoverage(p),tier1Purchases:tier1Purchases(p),tier2Purchases:tier2Purchases(p),nextTier1Cost:this.#tier1Cost(p),nextTier2Cost:this.#tier2Cost(p),nextUltimateFluxCost:offenseUltimateCost(tier2Purchases(p)),tower:{...p.tower},mutations:{...p.mutations},tier2:structuredClone(p.tier2),tier3:structuredClone(p.tier3),priorityMode:p.priorityMode,activeTargetId:p.activeTargetId,hasTargetInRange:p.creeps.some((c)=>this.#canTarget(p,c)||this.#canTarget(p,c,'conjunction')),conjunctionUntil:p.conjunctionUntil??-Infinity,conjunctionZone:p.conjunctionZone?{...p.conjunctionZone}:null,breachScars:p.breachScars.map((scar)=>({...scar})),pendingMeteors:p.pendingMeteors.map((meteor)=>({...meteor})),bioforgeContracts:structuredClone(p.bioforgeContracts),purchaseLog:p.purchaseLog.slice(-8),creeps:p.creeps.map((c)=>({...c,burn:c.burn?{...c.burn}:null})),projectiles:p.projectiles.map((q)=>({...q})),killed:p.killed,shots:p.shots,load:this.#load(p),overloadCap:this.#overloadCap(p),tempoCharge:p.tempoCharge,tempoQueued:!!p.tempoQueued,overdriveRemaining:Math.max(0,4-(this.time-p.lastOverdriveAt)),overdriveCooldown:Math.max(0,120-(this.time-p.lastOverdriveAt)),activeCooldowns:{adrenaline:Math.max(0,42-(this.time-p.activeUsedAt.adrenaline)),salvo:Math.max(0,48-(this.time-p.activeUsedAt.salvo)),phaseShield:Math.max(0,60-(this.time-p.activeUsedAt.phaseShield))},ultimateCooldowns:{signalCorruption:Math.max(0,70-(this.time-p.ultimateUsedAt.signalCorruption)),nullifyingPurge:Math.max(0,80-(this.time-p.ultimateUsedAt.nullifyingPurge)),orbitalBreach:Math.max(0,75-(this.time-p.ultimateUsedAt.orbitalBreach)),conjunctionSpheres:Math.max(0,90-(this.time-p.ultimateUsedAt.conjunctionSpheres))},wave60ClearedAt:p.wave60ClearedAt};};return{time:this.time,wave:matchWave(this.time),nextIncursionIn:RULES.waveSeconds-this.time%RULES.waveSeconds,nextSpawnIndex:this.nextSpawnIndex,result:this.result,message:this.message,critFloats:this.critFloats.map((x)=>({...x})),dischargeArcs:this.dischargeArcs.map(arc=>({...arc,path:arc.path.map(point=>({...point}))})),rules:RULES,maxWaves:60,players:{human:copy(this.players.human),bot:copy(this.players.bot)}};}
 }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, offenseUltimateCost, ULTIMATE_POINT_COST, ultimateUnlockWave, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
-import { RULES } from '../dist/core.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, offenseUltimateCost, ULTIMATE_POINT_COST, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
 
 const active = new Set(['signalCorruption','nullifyingPurge','orbitalBreach','conjunctionSpheres']);
 const results = [];
@@ -12,9 +11,6 @@ for (const [root, ultimates] of Object.entries(TIER3_FAMILIES)) {
     match.players.human.upgradePoints = 20;
     match.buy(root === 'armor' || root === 'speed' || root === 'maxHp' ? 'mutation' : 'tower', root);
     for (let rank=1; rank<=upgradeMaxRank(root, 2); rank+=1) match.buyTier2(root,parent);
-    const wave = ultimateUnlockWave(root);
-    match.time = (wave - 1) * RULES.waveSeconds;
-    for (const spawns of Object.values(match.waveSpawns)) spawns.fill(RULES.creepsPerWave, 1, wave);
     const player = match.players.human;
     const currency = upgradeCurrency(root);
     const field = currency === 'flux' ? 'energy' : 'upgradePoints';

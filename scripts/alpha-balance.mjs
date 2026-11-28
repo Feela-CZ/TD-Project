@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LiveMatch, ultimateUnlockWave, upgradeCurrency } from '../dist/live.mjs';
-import { RULES } from '../dist/core.mjs';
+import { LiveMatch, upgradeCurrency } from '../dist/live.mjs';
 
 const runs = positive(process.argv.find((value) => value.startsWith('--runs='))?.slice(7), 24);
 const output = resolve(process.cwd(), process.argv.find((value) => value.startsWith('--output='))?.slice(9) ?? 'results/alpha-tier3-baseline');
@@ -106,7 +105,6 @@ function validatePlan(name, plan) {
   match.players.human.energy = 100_000;
   match.players.human.upgradePoints = 100;
   for (const intent of plan) {
-    if (intent[0] === 'ultimate') match.time = Math.max(match.time, (ultimateUnlockWave(intent[1]) - 1) * RULES.waveSeconds);
     let snapshot = match.snapshot();
     while (level(snapshot, intent) < intent[3]) {
       const before = level(snapshot, intent);

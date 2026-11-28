@@ -12,13 +12,13 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
 
-Offense Ultimates are available from Wave 30. They cost 1,950 Flux plus 145 per Offense Tier II rank above 13. Regular Tier I and II prices increase with purchases in their respective tiers. Live kill Flux rises after Wave 20. Interest applies to a balance of up to 500 Flux.
+Offense Ultimates cost 2,250 Flux plus 65 per Offense Tier II rank above 13. They become affordable through kill income and require the matching Tier II specialization at rank 5. Tier I starts at 20 Flux and increases by 8 per purchase. Tier II starts at 80 Flux and increases by 10. First-lap kills yield 7, 8, 12, 17, 19, and 21 Flux across successive ten-wave bands. Interest applies to a balance of up to 500 Flux.
 
 Upgrade points cost 36, 42, 55, 60, 68, 78, and then 90 weighted kills each. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Mutation and Utility Ultimates cost three points. Both sides can bank unspent points.
 
-Live Kethra gain 6 base HP per wave from Wave 11 onward. Bot profiles continue building Offense through the late game.
+Live Kethra gain 10 base HP per wave until Wave 10 and 5 thereafter. Bot profiles continue building Offense through the late game.
 
-Subterranean Relay and Containment Breach alternate during play. Settings contains the bot profile and separate switches and volumes for music and sound effects. Audio preferences are saved in the browser.
+Subterranean Relay and Containment Breach alternate from the menu onward. If playback requires a gesture, music starts on the first interaction. Settings contains the bot profile and separate switches and volumes for music and sound effects. Audio preferences are saved in the browser.
 
 This is an early playtest build. Balance, the bot, effects, and the UI are actively being iterated.
 

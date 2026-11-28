@@ -92,6 +92,15 @@ export function createGameAudio(media) {
     syncMusic();
   });
 
+  function retryMusic(event) {
+    if (!event.isTrusted || !musicAvailable || !matchActive || !preferences.music.enabled || document.hidden) return;
+    if (!media.paused && (!context || context.state === 'running')) return;
+    void unlock();
+    syncMusic();
+  }
+  document.addEventListener('click', retryMusic, {capture:true});
+  document.addEventListener('keydown', retryMusic, {capture:true});
+
   function savePreferences() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); }
     catch { /* Audio still works for this session. */ }

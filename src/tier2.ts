@@ -15,7 +15,7 @@ export const TIER2_FAMILIES = Object.freeze({
   crit: Object.freeze([
     { id: 'critChance', label: 'Deadeye Protocol', kind: 'passive', detail: 'Ranks 1–5: +4 / +8 / +13 / +18 / +24 critical percentage points.' },
     { id: 'critMultiplier', label: 'Terminal Vector', kind: 'passive', detail: 'Ranks 1–5 set critical multiplier to 2.2× / 2.4× / 2.6× / 2.8× / 3.0×.' },
-    { id: 'staticCharge', label: 'Static Discharge', kind: 'passive', detail: 'On crit, jumps 2% / 2.75% / 3.5% / 4.25% / 5% of the track for 15% / 30% / 45% / 57% / 70% damage; reapplies hit effects.' }
+    { id: 'staticCharge', label: 'Static Discharge', kind: 'passive', detail: 'A critical hit sends an arc to nearby Kethra. Higher ranks increase the jump range, damage and number of jumps.' }
   ]),
   armor: Object.freeze([
     { id: 'armorNet', label: 'Distributed Shell', kind: 'passive', detail: 'Shares part of incoming damage among Kethra in the Killzone.' },
@@ -39,7 +39,7 @@ export const TIER2_FAMILIES = Object.freeze({
   ]),
   rewardFloor: Object.freeze([
     { id: 'painTolerance', label: 'Pain Tolerance', kind: 'passive', detail: 'Adds 7 / 16 / 28 Core Strain capacity.' },
-    { id: 'expandedField', label: 'Killzone Aperture', kind: 'passive', detail: 'Adds 2 / 4 / 6 percentage points of track coverage.' },
+    { id: 'expandedField', label: 'Killzone Aperture', kind: 'passive', detail: 'Widens the firing sector to 34% / 38% / 42% of the track.' },
     { id: 'recon', label: 'Spectral Relay', kind: 'passive', detail: 'Rank 1 reveals purchases and strain. Rank 2 reveals Tier I and II. Rank 3 reveals the live battlefield and full tree.' }
   ]),
   overdrive: Object.freeze([

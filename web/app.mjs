@@ -122,7 +122,7 @@ function resetMatch(active = false) {
   for (const motion of Object.values(turrets)) motion.reset();
   render(match.snapshot());
   if (active) startAudio(true);
-  else void gameAudio.setMatchActive(false);
+  else void gameAudio.setMatchActive(true);
 }
 botProfile.addEventListener('change', () => resetMatch());
 start.addEventListener('click', () => {
@@ -374,6 +374,43 @@ function drawRound(round, origin, target) {
   context.fill();
   context.restore();
 }
+function drawDischargeArcs(snapshot) {
+  for (const arc of snapshot.dischargeArcs) {
+    if (arc.player !== mapView) continue;
+    const opacity = (arc.expiresAt - snapshot.time) / (arc.expiresAt - arc.startedAt);
+    const points = arc.path.map(point => formationPoint(point.progress, arc.player, point.id));
+    context.save();
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    context.beginPath();
+    context.moveTo(points[0].x, points[0].y);
+    for (let link = 1; link < points.length; link++) {
+      const from = points[link - 1], to = points[link];
+      const dx = to.x - from.x, dy = to.y - from.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const jitter = Math.min(8, length * .32);
+      for (let i = 1; i < 5; i++) {
+        const step = i / 5;
+        const sway = (seededUnit(arc.path[link].id, i + link * 5) - .5) * 2 * jitter;
+        context.lineTo(from.x + dx * step - dy / length * sway, from.y + dy * step + dx / length * sway);
+      }
+      context.lineTo(to.x, to.y);
+    }
+    context.globalAlpha = opacity * .8;
+    context.shadowColor = '#567fff';
+    context.shadowBlur = 13;
+    context.strokeStyle = '#6b92ff';
+    context.lineWidth = 6;
+    context.stroke();
+    context.shadowBlur = 0;
+    context.globalAlpha = opacity;
+    context.strokeStyle = '#e5faff';
+    context.lineWidth = 2;
+    context.stroke();
+    context.restore();
+  }
+}
+
 function drawCritFloats(snapshot) {
   for (const float of snapshot.critFloats) {
     if (float.player !== mapView) continue;
@@ -632,7 +669,7 @@ function drawBattlefield(snapshot) {
   context.clearRect(0, 0, canvas.width, canvas.height);
   const human = snapshot.players.human, bot = snapshot.players.bot, reconLevel = human.tier2.rewardFloor.recon, opponentView = mapView === 'bot', viewedPlayer = opponentView ? bot : human, viewedSide = opponentView ? 'bot' : 'human', visible = !opponentView || reconLevel >= fullRecon;
   arenaWrap.toggleAttribute('data-fogged', opponentView && !visible);
-  drawSide(viewedPlayer, viewedSide, opponentView ? '#c99ce4' : '#e8bb79', visible); if (opponentView && !visible) drawFogOverlay(reconLevel, bot); if (visible) drawCritFloats(snapshot);
+  drawSide(viewedPlayer, viewedSide, opponentView ? '#c99ce4' : '#e8bb79', visible); if (opponentView && !visible) drawFogOverlay(reconLevel, bot); if (visible) { drawDischargeArcs(snapshot); drawCritFloats(snapshot); }
   drawAim();
   return opponentView;
 }
@@ -709,4 +746,6 @@ const touchUi = createTouchUi({ openUpgrades, closeUpgrades: upgradePanel.close 
 fortressAtlas.addEventListener('load', () => {
   if (!running || paused) render(match.snapshot());
 });
-render(match.snapshot()); requestAnimationFrame(frame);
+render(match.snapshot());
+void gameAudio.setMatchActive(true);
+requestAnimationFrame(frame);
