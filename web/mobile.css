@@ -83,18 +83,24 @@ main {
 .dialog-pagination { justify-content: space-between; }
 .dialog-pagination span { color: var(--muted); font-size: .82rem; }
 .dialog-pagination button { min-height: 37px; padding: 4px 8px; }
-#match-settings .actions {
-  position: static; width: auto; grid-template-columns: minmax(0, 1fr);
-  padding: 0; border: 0; box-shadow: none; align-items: end;
+.match-settings-controls, .audio-settings { display: grid; gap: 8px; min-width: 0; }
+#match-settings select { width: 100%; min-width: 0; min-height: 40px; padding-inline: 8px; }
+#match-settings #restart { min-height: 40px; }
+.audio-settings { gap: 4px; padding-block: 4px; border-block: 1px solid #425060; }
+.audio-channel {
+  display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); align-items: center; gap: 8px;
 }
-#match-settings .bot-setting { min-width: 0; }
-#match-settings select { width: 100%; min-width: 0; padding-inline: 5px; }
-#match-settings #restart { grid-column: 1 / -1; }
-.sound-setting {
-  grid-column: 1 / -1; display: flex; min-height: 38px; align-items: center; gap: 7px;
-  font-size: .9rem; color: var(--muted); cursor: pointer;
+.audio-toggle {
+  display: flex; min-height: 44px; align-items: center; gap: 7px; min-width: 0;
+  font-size: .86rem; color: var(--muted); cursor: pointer;
 }
-.sound-setting input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; }
+.audio-toggle input { accent-color: var(--accent); width: 1.05rem; height: 1.05rem; flex: none; margin: 0; }
+.audio-volume {
+  display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem; align-items: center; gap: 6px; min-width: 0;
+}
+.audio-volume input { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--accent); }
+.audio-volume input:disabled { opacity: .45; }
+.audio-volume output { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; text-align: end; }
 #match-overview .panel { padding: 8px; box-shadow: none; }
 
 #match-overview .metric-grid div { padding: 4px 0 2px; }

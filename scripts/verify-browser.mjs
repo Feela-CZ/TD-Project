@@ -834,6 +834,114 @@ async function verifyAbilityChoices(base) {
   }
 }
 
+async function verifySoundtrack(base, offline = false) {
+  const page = await browser.newPage({ viewport:{ width:320, height:568 }, isMobile:true, hasTouch:true });
+  const external = [];
+  if (offline) page.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
+  try {
+    await page.addInitScript(() => {
+      window.mix = [];
+      const createGain = AudioContext.prototype.createGain;
+      AudioContext.prototype.createGain = function () {
+        const gain = createGain.call(this);
+        window.mix.push(gain);
+        return gain;
+      };
+    });
+    await page.goto(base);
+    const start = page.locator('#start');
+    const settings = page.locator('#match-settings');
+    const music = settings.locator('#music-enabled');
+    const effects = settings.locator('#sound-effects');
+    const musicVolume = settings.locator('#music-volume');
+    const effectsVolume = settings.locator('#sound-volume');
+    const showSettings = () => page.locator('[data-open-dialog="match-settings"]').tap();
+    const closeSettings = () => settings.locator('[data-close-dialog]').tap();
+    const playingTrack = index => page.waitForFunction(index => {
+      const media = document.querySelector('#background-music');
+      const track = media.dataset.tracks.split(/\s+/)[index];
+      return !media.paused && media.currentTime > 0 && media.currentSrc === new URL(track, document.baseURI).href;
+    }, index);
+
+    assert.equal(await page.locator('#background-music').getAttribute('src'), null, 'soundtrack waits for a gesture');
+    await showSettings();
+    assert.equal(await music.isChecked(), true);
+    assert.equal(await effects.isChecked(), true);
+    assert.equal(await musicVolume.inputValue(), '16');
+    assert.equal(await effectsVolume.inputValue(), '80');
+    assert.equal(await settings.locator('#bot-profile').inputValue(), 'balanced');
+    await closeSettings();
+    await start.tap();
+    await playingTrack(0);
+
+    await page.evaluate(() => {
+      const musicGain = window.mix[1];
+      window.musicProbe = musicGain.context.createAnalyser();
+      musicGain.connect(window.musicProbe);
+      document.querySelector('#background-music').currentTime = 24;
+    });
+    await page.waitForFunction(() => {
+      const media = document.querySelector('#background-music');
+      const samples = new Float32Array(window.musicProbe.fftSize);
+      window.musicProbe.getFloatTimeDomainData(samples);
+      return !media.seeking && media.currentTime >= 24 && samples.some(sample => Math.abs(sample) > .001);
+    });
+
+    if (offline) {
+      assert.deepEqual(external, []);
+      console.log('PASS: offline soundtrack emits audio through the music gain, without network requests.');
+      return;
+    }
+
+    await showSettings();
+    await musicVolume.fill('24');
+    await effectsVolume.fill('55');
+    assert.equal(await settings.locator('#music-level').textContent(), '24%');
+    assert.equal(await settings.locator('#sound-level').textContent(), '55%');
+    await page.waitForFunction(() => Math.abs(window.mix[1].gain.value - .24) < .01 &&
+      Math.abs(window.mix[0].gain.value - .42 * .55) < .01);
+    await effects.tap();
+    assert.equal(await effectsVolume.isDisabled(), true);
+    await playingTrack(0);
+    await page.waitForFunction(() => window.mix[0].gain.value < .005);
+    await music.tap();
+    assert.equal(await musicVolume.isDisabled(), true);
+    await page.waitForFunction(() => document.querySelector('#background-music').paused);
+    await music.tap();
+    await playingTrack(0);
+    assert.equal(await effects.isChecked(), false);
+    assert.equal(await musicVolume.inputValue(), '24');
+
+    for (const next of [1, 0]) {
+      await page.evaluate(() => {
+        const media = document.querySelector('#background-music');
+        media.currentTime = media.duration - .12;
+      });
+      await playingTrack(next);
+    }
+    await closeSettings();
+    await start.tap();
+    await page.waitForFunction(() => document.querySelector('#background-music').paused);
+    await start.tap();
+    await playingTrack(0);
+
+    await showSettings();
+    await music.tap();
+    await page.reload();
+    await showSettings();
+    assert.equal(await music.isChecked(), false);
+    assert.equal(await effects.isChecked(), false);
+    assert.equal(await musicVolume.inputValue(), '24');
+    assert.equal(await effectsVolume.inputValue(), '55');
+    await closeSettings();
+    await start.tap();
+    assert.equal(await page.locator('#background-music').getAttribute('src'), null);
+    console.log('PASS: mobile soundtrack rotation, independent mute, live mixer levels, pause, and saved settings.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyFixedViewports(base) {
   const cases = [
     { width: 320, height: 568, touch: true },
@@ -915,7 +1023,7 @@ async function verifyFixedViewports(base) {
       }
       await page.keyboard.press('Escape');
       await page.locator('[data-open-dialog="match-settings"]').click();
-      await checkFit('bot settings', ['#match-settings', '#bot-profile', '#sound-effects', '#restart']);
+      await checkFit('settings', ['#match-settings', '#bot-profile', '#music-enabled', '#music-volume', '#sound-effects', '#sound-volume', '#restart']);
       await page.keyboard.press('Escape');
       await checkFit('opponent controls', ['main', '#arena', '[data-rival]']);
     } finally {
@@ -932,7 +1040,12 @@ try {
   assert.equal((await fetch(`${base}/scripts/`)).status, 404, 'directories other than the game index are not streamed');
   assert.equal((await fetch(`${base}/web/art/fortress-atlas.webp`, { method: 'HEAD' })).headers.get('content-type'), 'image/webp');
   assert.equal((await fetch(`${base}/web/art/kethra-terrain.webp`, { method: 'HEAD' })).headers.get('content-type'), 'image/webp');
+  assert.equal((await fetch(base + '/web/audio/subterranean-relay.m4a', { method:'HEAD' })).headers.get('content-type'), 'audio/mp4');
+  const range = await fetch(base + '/web/audio/containment-breach.m4a', { headers:{ Range:'bytes=0-15' } });
+  assert.equal(range.status, 206);
+  assert.equal((await range.arrayBuffer()).byteLength, 16);
   browser = await chromium.launch({ executablePath: process.env.KETHRA_BROWSER || undefined });
+  await verifySoundtrack(base);
   await verifyFixedViewports(base);
   await verifyTreeDetailsAndPortals(base);
   await scenario(base, false);
@@ -941,7 +1054,11 @@ try {
   await verifyAiming(base);
   await verifyCritLabels(base);
   await verifyAbilityChoices(base);
-  if (process.env.KETHRA_PREVIEW_FILE) await scenario(pathToFileURL(resolve(process.env.KETHRA_PREVIEW_FILE)).href, false, true);
+  if (process.env.KETHRA_PREVIEW_FILE) {
+    const preview = pathToFileURL(resolve(process.env.KETHRA_PREVIEW_FILE)).href;
+    await verifySoundtrack(preview, true);
+    await scenario(preview, false, true);
+  }
 } finally {
   await browser?.close();
   server.kill();

@@ -18,6 +18,8 @@ Upgrade points cost 36, 42, 55, 60, 68, 78, and then 90 weighted kills each. A s
 
 Live Kethra gain 6 base HP per wave from Wave 11 onward. Bot profiles continue building Offense through the late game.
 
+Subterranean Relay and Containment Breach alternate during play. Settings contains the bot profile and separate switches and volumes for music and sound effects. Audio preferences are saved in the browser.
+
 This is an early playtest build. Balance, the bot, effects, and the UI are actively being iterated.
 
 ## Play online

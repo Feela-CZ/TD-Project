@@ -12,7 +12,7 @@
     <main>
       <header class="masthead">
         <h1>Kethra Incursion</h1>
-        <button type="button" data-open-dialog="match-settings" aria-haspopup="dialog">Match settings</button>
+        <button type="button" data-open-dialog="match-settings" aria-haspopup="dialog">Settings</button>
       </header>
       <section class="desktop-shell">
         <section class="game-stage" aria-label="Fortress and controls">
@@ -100,8 +100,8 @@
       <dialog class="upgrade-sheet" id="upgrade-sheet" aria-labelledby="upgrade-title"></dialog>
       <dialog class="game-dialog" id="match-settings" aria-labelledby="settings-title">
         <div class="dialog-layout">
-          <header class="dialog-header"><h2 id="settings-title">Match settings</h2><button type="button" data-close-dialog autofocus>Close</button></header>
-          <div class="actions">
+          <header class="dialog-header"><h2 id="settings-title">Settings</h2><button type="button" data-close-dialog autofocus>Close</button></header>
+          <div class="match-settings-controls">
             <label class="bot-setting">Bot profile
               <select id="bot-profile">
                 <option value="balanced" selected>Balanced</option>
@@ -110,7 +110,22 @@
                 <option value="mutation">Mutation-heavy</option>
               </select>
             </label>
-            <label class="sound-setting"><input id="sound-effects" type="checkbox" checked> Sound effects</label>
+            <div class="audio-settings" role="group" aria-label="Audio">
+              <div class="audio-channel">
+                <label class="audio-toggle"><input id="music-enabled" type="checkbox" checked> Music</label>
+                <div class="audio-volume">
+                  <input id="music-volume" type="range" min="0" max="100" value="16" aria-label="Music volume">
+                  <output id="music-level" for="music-volume" aria-hidden="true">16%</output>
+                </div>
+              </div>
+              <div class="audio-channel">
+                <label class="audio-toggle"><input id="sound-effects" type="checkbox" checked> Sound effects</label>
+                <div class="audio-volume">
+                  <input id="sound-volume" type="range" min="0" max="100" value="80" aria-label="Sound effects volume">
+                  <output id="sound-level" for="sound-volume" aria-hidden="true">80%</output>
+                </div>
+              </div>
+            </div>
             <button id="restart" type="button">Restart match</button>
           </div>
         </div>
@@ -153,6 +168,7 @@
         </div>
       </dialog>
     </main>
+    <audio id="background-music" preload="none" data-tracks="audio/subterranean-relay.m4a audio/containment-breach.m4a" hidden></audio>
     <script type="module" src="app.mjs"></script>
   </body>
 </html>

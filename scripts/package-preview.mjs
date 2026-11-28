@@ -22,14 +22,19 @@ async function include(file) {
 }
 
 const entry = await include(resolve(project, 'web', 'app.mjs'));
-const art = ['art/fortress-atlas.webp', 'art/kethra-terrain.webp'];
-const [template, style, mobile, ...images] = await Promise.all([
+const assets = [
+  ['art/fortress-atlas.webp', 'image/webp'],
+  ['art/kethra-terrain.webp', 'image/webp'],
+  ['audio/subterranean-relay.m4a', 'audio/mp4'],
+  ['audio/containment-breach.m4a', 'audio/mp4']
+];
+const [template, style, mobile, ...assetBytes] = await Promise.all([
   ...['index.html', 'style.css', 'mobile.css'].map(name => readFile(resolve(project, 'web', name), 'utf8')),
-  ...art.map(name => readFile(resolve(project, 'web', name)))
+  ...assets.map(([name]) => readFile(resolve(project, 'web', name)))
 ]);
-const inlineArt = art.reduce((html, name, index) =>
-  html.replace(`src="${name}"`, `src="data:image/webp;base64,${images[index].toString('base64')}"`), template);
-const document = inlineArt
+const inlineAssets = assets.reduce((html, [name, type], index) =>
+  html.replace(name, 'data:' + type + ';base64,' + assetBytes[index].toString('base64')), template);
+const document = inlineAssets
   .replace('    <link rel="stylesheet" href="style.css">\n    <link rel="stylesheet" href="mobile.css">', `    <style>\n${style}\n${mobile}\n    </style>`)
   .replace('<script type="module" src="app.mjs"></script>', `<script type="importmap">${JSON.stringify({ imports })}</script>\n    <script type="module">import "${entry}";</script>`);
 const destination = resolve(process.argv[2] || 'release-web/Kethra_Incursion_Playtest.html');

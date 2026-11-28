@@ -12,8 +12,7 @@ const status = document.querySelector('#status');
 const start = document.querySelector('#start');
 const restart = document.querySelector('#restart');
 const botProfile = document.querySelector('#bot-profile');
-const soundSetting = document.querySelector('#sound-effects');
-const gameAudio = createGameAudio();
+const gameAudio = createGameAudio(document.querySelector('#background-music'));
 const result = document.querySelector('#result');
 const recon = document.querySelector('#recon');
 const overview = document.querySelector('#match-overview');
@@ -79,13 +78,33 @@ function setMapView(view, snapshot = latestSnapshot ?? match.snapshot()) {
   render(snapshot);
 }
 
-soundSetting.checked = gameAudio.enabled;
-soundSetting.disabled = !gameAudio.available;
-soundSetting.addEventListener('change', () => gameAudio.setEnabled(soundSetting.checked));
+for (const [channel, toggleId, volumeId, outputId] of [
+  ['music', 'music-enabled', 'music-volume', 'music-level'],
+  ['effects', 'sound-effects', 'sound-volume', 'sound-level']
+]) {
+  const toggle = document.getElementById(toggleId);
+  const slider = document.getElementById(volumeId);
+  const output = document.getElementById(outputId);
+  const { enabled, volume } = gameAudio.settings(channel);
+  const available = gameAudio.available[channel];
+  toggle.checked = enabled;
+  toggle.disabled = !available;
+  slider.disabled = !available || !enabled;
+  slider.value = volume;
+  setText(output, volume + '%');
+  toggle.addEventListener('change', () => {
+    gameAudio.setEnabled(channel, toggle.checked);
+    slider.disabled = !toggle.checked;
+  });
+  slider.addEventListener('input', () => {
+    gameAudio.setVolume(channel, slider.valueAsNumber);
+    setText(output, slider.value + '%');
+  });
+}
 
 function startAudio(announceWave) {
   const activeMatch = match;
-  void gameAudio.unlock().then(ready => {
+  void gameAudio.setMatchActive(true).then(ready => {
     if (ready && announceWave && match === activeMatch && running && !paused) gameAudio.play('wave');
   });
 }
@@ -103,6 +122,7 @@ function resetMatch(active = false) {
   for (const motion of Object.values(turrets)) motion.reset();
   render(match.snapshot());
   if (active) startAudio(true);
+  else void gameAudio.setMatchActive(false);
 }
 botProfile.addEventListener('change', () => resetMatch());
 start.addEventListener('click', () => {
@@ -114,7 +134,10 @@ start.addEventListener('click', () => {
   paused = running && !paused;
   running = true;
   if (!paused) startAudio(starting);
-  if (paused) aim = null;
+  if (paused) {
+    aim = null;
+    void gameAudio.setMatchActive(false);
+  }
   showStatus('');
   render(match.snapshot());
 });
@@ -651,6 +674,7 @@ function frame(now) {
     if (snapshot.result) {
       running = false;
       aim = null;
+      void gameAudio.setMatchActive(false);
       showStatus('');
     }
     render(snapshot);

@@ -1,28 +1,60 @@
-const STORAGE_KEY = 'kethra-sound';
+const STORAGE_KEY = 'kethra-audio';
 const CANNON_GAP = .13;
+const DEFAULTS = { music:{ enabled:true, volume:16 }, effects:{ enabled:true, volume:80 } };
+const EFFECTS_GAIN = .42;
 
-function soundPreference() {
-  try { return localStorage.getItem(STORAGE_KEY) !== 'off'; }
-  catch { return true; }
+function volumeValue(value, fallback) {
+  return Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : fallback;
 }
 
-export function createGameAudio() {
+function loadPreferences() {
+  const preferences = structuredClone(DEFAULTS);
+  try {
+    preferences.effects.enabled = localStorage.getItem('kethra-sound') !== 'off';
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    for (const [channel, state] of Object.entries(preferences)) {
+      const values = saved?.[channel];
+      if (typeof values?.enabled === 'boolean') state.enabled = values.enabled;
+      state.volume = volumeValue(values?.volume, state.volume);
+    }
+  } catch { /* Audio remains usable when storage is unavailable. */ }
+  return preferences;
+}
+
+export function createGameAudio(media) {
   const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-  let enabled = soundPreference();
-  let context, output, noise;
+  const tracks = media.dataset.tracks.trim().split(/\s+/);
+  const preferences = loadPreferences();
+  const musicAvailable = Boolean(media.canPlayType('audio/mp4'));
+  let context, effectsOutput, musicOutput, noise;
   let lastCannon = -Infinity;
+  let trackIndex = 0;
+  let matchActive = false;
+
+  const effectsLevel = () => preferences.effects.enabled ? preferences.effects.volume / 100 * EFFECTS_GAIN : 0;
+  const musicLevel = () => preferences.music.volume / 100;
 
   async function unlock() {
-    if (!Audio || !enabled) return false;
+    if (!Audio || !(preferences.effects.enabled || (musicAvailable && preferences.music.enabled))) return false;
     try {
       if (!context) {
         context = new Audio();
-        output = context.createGain();
-        output.gain.value = .42;
-        output.connect(context.destination);
+        effectsOutput = context.createGain();
+        effectsOutput.gain.value = effectsLevel();
+        effectsOutput.connect(context.destination);
         noise = context.createBuffer(1, Math.ceil(context.sampleRate * .14), context.sampleRate);
         const samples = noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        if (musicAvailable) {
+          try {
+            const stream = context.createMediaElementSource(media);
+            musicOutput = context.createGain();
+            musicOutput.gain.value = musicLevel();
+            stream.connect(musicOutput);
+            musicOutput.connect(context.destination);
+            media.volume = 1;
+          } catch { musicOutput = undefined; }
+        }
       }
       if (context.state !== 'running') await context.resume();
       return context.state === 'running';
@@ -31,12 +63,58 @@ export function createGameAudio() {
     }
   }
 
-  function setEnabled(value) {
-    enabled = value;
-    try { localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off'); }
-    catch { /* Sound still works for the current session. */ }
-    if (output) output.gain.setTargetAtTime(enabled ? .42 : 0, context.currentTime, .012);
-    if (enabled) void unlock();
+  function syncMusic() {
+    if (!musicAvailable) return;
+    if (!matchActive || !preferences.music.enabled || document.hidden) {
+      media.pause();
+      return;
+    }
+    if (!musicOutput) media.volume = musicLevel();
+    if (!media.hasAttribute('src')) media.src = tracks[trackIndex];
+    if (media.paused) void media.play().catch(() => {});
+  }
+
+  function setMatchActive(active) {
+    matchActive = active;
+    const ready = active ? unlock() : Promise.resolve(false);
+    syncMusic();
+    return ready;
+  }
+
+  media.addEventListener('ended', () => {
+    trackIndex = (trackIndex + 1) % tracks.length;
+    media.src = tracks[trackIndex];
+    syncMusic();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (matchActive && !document.hidden && preferences.music.enabled) void unlock();
+    syncMusic();
+  });
+
+  function savePreferences() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences)); }
+    catch { /* Audio still works for this session. */ }
+  }
+
+  function setEnabled(channel, value) {
+    preferences[channel].enabled = value;
+    savePreferences();
+    if (value && (channel === 'effects' || matchActive)) void unlock();
+    if (channel === 'music') syncMusic();
+    else if (effectsOutput) effectsOutput.gain.setTargetAtTime(effectsLevel(), context.currentTime, .012);
+  }
+
+  function setVolume(channel, value) {
+    const state = preferences[channel];
+    state.volume = volumeValue(value, state.volume);
+    savePreferences();
+    if (channel === 'music') {
+      if (musicOutput) musicOutput.gain.setTargetAtTime(musicLevel(), context.currentTime, .035);
+      else media.volume = musicLevel();
+    } else if (effectsOutput) {
+      effectsOutput.gain.setTargetAtTime(effectsLevel(), context.currentTime, .012);
+    }
   }
 
   function envelope(source, time, duration, volume, attack = .008) {
@@ -45,7 +123,7 @@ export function createGameAudio() {
     gain.gain.exponentialRampToValueAtTime(volume, time + attack);
     gain.gain.exponentialRampToValueAtTime(.0001, time + duration);
     source.connect(gain);
-    gain.connect(output);
+    gain.connect(effectsOutput);
   }
 
   function tone(time, type, from, to, duration, volume) {
@@ -74,7 +152,7 @@ export function createGameAudio() {
   }
 
   function play(cue) {
-    if (!enabled || context?.state !== 'running') return;
+    if (!preferences.effects.enabled || !preferences.effects.volume || context?.state !== 'running') return;
     const time = context.currentTime;
     switch (cue) {
       case 'cannon':
@@ -95,5 +173,6 @@ export function createGameAudio() {
     }
   }
 
-  return { enabled, available: Boolean(Audio), unlock, setEnabled, play };
+  const available = { music:musicAvailable, effects:Boolean(Audio) };
+  return { available, settings:channel => ({ ...preferences[channel] }), setMatchActive, setEnabled, setVolume, play };
 }
