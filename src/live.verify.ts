@@ -1,6 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, UPGRADE_POINT_THRESHOLD, upgradeMaxRank, visualLaneForCreep } from './live.ts';
+import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, ULTIMATE_POINT_COST, UPGRADE_POINT_THRESHOLD, upgradeMaxRank, visualLaneForCreep } from './live.ts';
 import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
 
 function advance(match, seconds) {
@@ -107,10 +107,21 @@ advance(ultimateTree, 0.05);
 ultimateTree.buy('tower', 'damage');
 ultimateTree.players.human.energy = 5000;
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'multishot');
+const ultimatePlayer = ultimateTree.players.human;
+const ultimateFlux = ultimatePlayer.energy;
+ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST - 1;
 ultimateTree.buyTier3('damage', 'vectorReversal');
+assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'Flux cannot cover a missing upgrade point');
+assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST - 1);
+ultimatePlayer.upgradePoints++;
+ultimateTree.buyTier3('damage', 'vectorReversal');
+assert.equal(ultimatePlayer.upgradePoints, 0);
+assert.equal(ultimatePlayer.energy, ultimateFlux);
 assert.equal(ultimateTree.snapshot().players.human.tier3.damage.vectorReversal, 1, 'the exact Tier-II rank 5 must unlock its matching Ultimate');
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'reaper');
+ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
 ultimateTree.buyTier3('damage', 'cullingEdict');
+assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
 assert.equal(ultimateTree.snapshot().players.human.tier3.damage.cullingEdict, 0, 'one acquired Ultimate must lock all other Ultimates in its top-level branch');
 
 const pointMatch = new LiveMatch(92, { botEnabled:false });
@@ -141,7 +152,7 @@ assert.equal(pointMatch.snapshot().players.human.nextTier1Cost, initialOffensePr
 pointMatch.buy('tower', 'damage');
 assert.equal(pointPlayer.upgradePoints, 0);
 assert.equal(pointPlayer.energy, fluxBefore - initialOffensePrice);
-pointPlayer.upgradePoints = 8;
+pointPlayer.upgradePoints = 7 + ULTIMATE_POINT_COST;
 pointMatch.buy('tower', 'interest');
 assert.equal(pointMatch.snapshot().players.human.overloadCap, 106);
 pointMatch.buyTier2('interest', 'echo');
@@ -150,7 +161,7 @@ assert.equal(pointPlayer.tier3.interest.avariceEngine, 0, 'the Ultimate needs th
 for (let rank = 1; rank < upgradeMaxRank('interest', 2); rank++) pointMatch.buyTier2('interest', 'echo');
 pointMatch.buyTier2('interest', 'echo');
 assert.equal(pointPlayer.tier2.interest.echo, 3);
-assert.equal(pointPlayer.upgradePoints, 4, 'invalid purchases leave the point balance intact');
+assert.equal(pointPlayer.upgradePoints, 3 + ULTIMATE_POINT_COST, 'invalid purchases leave the point balance intact');
 pointMatch.buyTier3('interest', 'avariceEngine');
 assert.equal(pointPlayer.tier3.interest.avariceEngine, 1);
 assert.equal(pointPlayer.upgradePoints, 3);
@@ -179,7 +190,7 @@ assert.equal(reclamation.snapshot().players.human.overloadCap, 113, 'temporary c
 
 const forge = new LiveMatch(544, { botEnabled:false });
 const forgePlayer = forge.players.human;
-forgePlayer.upgradePoints = 7;
+forgePlayer.upgradePoints = 6 + ULTIMATE_POINT_COST;
 forge.buy('tower', 'interest');
 for (let rank = 0; rank < 3; rank++) forge.buyTier2('interest', 'battery');
 forge.buyTier3('interest', 'bioforgeProgram');

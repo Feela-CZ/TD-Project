@@ -120,7 +120,7 @@ function play(seed, plan) {
   const match = new LiveMatch(seed,{killFluxMultiplier,interestRateMultiplier,botEnabled:!solo,soloProgression:solo}); if (controlled) { match.players.human.energy = 5000; match.players.human.upgradePoints = 20; }
   const queues = { flux:[], point:[] };
   const cursor = { flux:0, point:0 };
-  for (const intent of plan) queues[upgradeCurrency(intent[0] === 'root' ? intent[2] : intent[1])].push(intent);
+  for (const intent of plan) queues[upgradeCurrency(intent[0] === 'root' ? intent[2] : intent[1], intent[0] === 'ultimate' ? 3 : 1)].push(intent);
   const completedSteps = () => cursor.flux + cursor.point;
   let planCompletedAt = null;
   let nextUltimateAt = 0;

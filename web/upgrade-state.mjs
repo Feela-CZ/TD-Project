@@ -1,8 +1,8 @@
-import { UPGRADE_GROUPS, ULTIMATE_COST, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
 
 export function upgradeCost(player, tier, root) {
-  const currency = upgradeCurrency(root);
-  const price = currency === 'point' ? 1 : tier === 1 ? player.nextTier1Cost : tier === 2 ? player.nextTier2Cost : ULTIMATE_COST;
+  const currency = upgradeCurrency(root, tier);
+  const price = currency === 'point' ? upgradePointCost(tier) : tier === 1 ? player.nextTier1Cost : player.nextTier2Cost;
   return { currency, price };
 }
 

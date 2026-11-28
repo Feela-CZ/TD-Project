@@ -149,11 +149,11 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     running = active;
     buildTree();
     const p = player();
-    text(balance, groupIndex === 0 ? Math.floor(p.energy) + ' Flux' : pointLabel(p.upgradePoints));
-    progress.hidden = groupIndex === 0;
-    if (!progress.hidden) progress.value = Math.min(UPGRADE_POINT_THRESHOLD, p.upgradeProgress);
-
     const destination = nodes.get(selected)?.offer;
+    const showPoints = groupIndex !== 0 || destination?.tier === 3;
+    text(balance, showPoints ? pointLabel(p.upgradePoints) : Math.floor(p.energy) + ' Flux');
+    progress.hidden = !showPoints;
+    if (showPoints) progress.value = Math.min(UPGRADE_POINT_THRESHOLD, p.upgradeProgress);
     const root = destination ? currentRoot() : null;
     const specialization = destination?.tier === 3 ? destination.choice : null;
     familyTile.toggleAttribute('data-path', Boolean(destination));

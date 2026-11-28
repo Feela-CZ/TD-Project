@@ -10,11 +10,12 @@ function killzoneCoverage(player) {
 }
 
 const EPS = 1e-8; export const MAX_WAVES = 60;
-export const ULTIMATE_COST = 1400;
+export const ULTIMATE_POINT_COST = 3;
 export const UPGRADE_POINT_THRESHOLD = 36;
 const SIDE_MAX_LEVEL = 3;
 const OFFENSE_ROOTS = ['damage', 'attackSpeed', 'crit'];
-export const upgradeCurrency = (root) => OFFENSE_ROOTS.includes(root) ? 'flux' : 'point';
+export const upgradeCurrency = (root, tier = 1) => tier < 3 && OFFENSE_ROOTS.includes(root) ? 'flux' : 'point';
+export const upgradePointCost = (tier) => tier === 3 ? ULTIMATE_POINT_COST : 1;
 export function upgradeMaxRank(root, tier) {
   if (tier === 3) return 1;
   return upgradeCurrency(root) === 'point' ? SIDE_MAX_LEVEL : tier === 1 ? TIER1_MAX_LEVEL : TIER2_MAX_LEVEL;
@@ -125,22 +126,22 @@ const botTiers = (root, choice, count) => Array.from({ length: count }, () => ['
 const botUltimate = (root, choice) => ['u', root, choice];
 export const BOT_PROFILES = Object.freeze({
   balanced: Object.freeze({ label:'Balanced', plan:Object.freeze([
-    ...botRoots('tower','damage',6), ...botRoots('tower','attackSpeed',6), ...botTiers('damage','reaper',5), ...botTiers('attackSpeed','burn',5), botUltimate('damage','cullingEdict'),
+    ...botRoots('tower','damage',6), ...botRoots('tower','attackSpeed',6), ...botTiers('damage','reaper',5), ...botTiers('attackSpeed','burn',5),
     ...botRoots('mutation','maxHp',1), ...botRoots('tower','rewardFloor',1), ...botRoots('mutation','armor',1), ...botRoots('tower','overdrive',1),
-    ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','biomass',3), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',3),
+    ...botRoots('mutation','maxHp',2), botUltimate('damage','cullingEdict'), ...botTiers('maxHp','biomass',3), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',3),
     ...botRoots('mutation','armor',2), ...botTiers('armor','swarm',3), botUltimate('maxHp','scavengerInstinct'), ...botTiers('overdrive','salvo',3)
   ]) }),
   aggressive: Object.freeze({ label:'Aggressive', plan:Object.freeze([
-    ...botRoots('tower','damage',6), ...botRoots('tower','crit',6), ...botTiers('damage','multishot',5), ...botTiers('crit','critChance',5), botUltimate('damage','vectorReversal'),
+    ...botRoots('tower','damage',6), ...botRoots('tower','crit',6), ...botTiers('damage','multishot',5), ...botTiers('crit','critChance',5),
     ...botRoots('mutation','speed',1), ...botRoots('mutation','maxHp',1), ...botRoots('tower','overdrive',1),
     ...botRoots('mutation','speed',1), ...botTiers('overdrive','adrenaline',1), ...botRoots('tower','rewardFloor',1), ...botTiers('speed','phaseSkip',2),
-    ...botRoots('mutation','maxHp',2), ...botRoots('mutation','speed',1), ...botTiers('speed','phaseSkip',1), botUltimate('speed','fractalBrood'),
+    botUltimate('damage','vectorReversal'), ...botRoots('mutation','maxHp',2), ...botRoots('mutation','speed',1), ...botTiers('speed','phaseSkip',1), botUltimate('speed','fractalBrood'),
     ...botTiers('maxHp','reconstruction',3), ...botTiers('overdrive','adrenaline',2), ...botTiers('rewardFloor','painTolerance',3)
   ]) }),
   economy: Object.freeze({ label:'Fortified', plan:Object.freeze([
-    ...botRoots('tower','damage',5), ...botRoots('tower','attackSpeed',5), ...botTiers('damage','reaper',5), ...botTiers('attackSpeed','rhythm',5), botUltimate('damage','cullingEdict'),
+    ...botRoots('tower','damage',5), ...botRoots('tower','attackSpeed',5), ...botTiers('damage','reaper',5), ...botTiers('attackSpeed','rhythm',5),
     ...botRoots('tower','rewardFloor',1), ...botRoots('tower','interest',1), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',3),
-    ...botRoots('mutation','maxHp',1), ...botRoots('tower','interest',2), ...botTiers('interest','echo',3), botUltimate('interest','avariceEngine'),
+    ...botRoots('mutation','maxHp',1), ...botRoots('tower','interest',2), ...botTiers('interest','echo',3), botUltimate('interest','avariceEngine'), botUltimate('damage','cullingEdict'),
     ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','biomass',3), ...botTiers('rewardFloor','painTolerance',3)
   ]) }),
   mutation: Object.freeze({ label:'Mutation-heavy', plan:Object.freeze([
@@ -176,7 +177,7 @@ export class LiveMatch {
     this.botPlans = { flux:[], point:[] };
     for (const command of BOT_PROFILES[this.botProfile].plan) {
       const [kind, a, b] = command;
-      this.botPlans[upgradeCurrency(kind === 'r' ? b : a)].push(command);
+      this.botPlans[upgradeCurrency(kind === 'r' ? b : a, kind === 'u' ? 3 : 1)].push(command);
     }
     this.nextBotAt = 0;
     this.result = null; this.message = 'Ready. Start the match.'; this.critFloats = []; this.players = { human: this.#player('human'), bot: this.#player('bot') }; this.mega = { human: false, bot: false };
@@ -366,10 +367,10 @@ export class LiveMatch {
     return false;
   }
   #spendOnUpgrade(p, root, tier, quiet, label) {
-    const currency = upgradeCurrency(root);
-    const price = currency === 'point' ? 1 : tier === 1 ? this.#tier1Cost(p) : tier === 2 ? this.#tier2Cost(p) : ULTIMATE_COST;
+    const currency = upgradeCurrency(root, tier);
+    const price = currency === 'point' ? upgradePointCost(tier) : tier === 1 ? this.#tier1Cost(p) : this.#tier2Cost(p);
     const balance = currency === 'point' ? p.upgradePoints : p.energy;
-    const costLabel = price + (currency === 'point' ? ' upgrade point' : ' Flux');
+    const costLabel = price + (currency === 'flux' ? ' Flux' : price === 1 ? ' upgrade point' : ' upgrade points');
     if (balance < price) return this.#reject('Insufficient funds · ' + costLabel, quiet);
     this.#purchase(p, label, price, currency, root);
     if (!quiet) this.#set(label + ' · ' + costLabel);

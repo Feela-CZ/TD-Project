@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, ULTIMATE_POINT_COST, upgradeMaxRank } from '../dist/live.mjs';
 
 const active = new Set(['signalCorruption','nullifyingPurge','orbitalBreach','conjunctionSpheres']);
 const results = [];
@@ -11,10 +11,23 @@ for (const [root, ultimates] of Object.entries(TIER3_FAMILIES)) {
     match.players.human.upgradePoints = 20;
     match.buy(root === 'armor' || root === 'speed' || root === 'maxHp' ? 'mutation' : 'tower', root);
     for (let rank=1; rank<=upgradeMaxRank(root, 2); rank+=1) match.buyTier2(root,parent);
-    match.buyTier3(root,ultimate.id);
+    const player = match.players.human;
+    const flux = player.energy;
+    player.upgradePoints = ULTIMATE_POINT_COST - 1;
+    match.buyTier3(root, ultimate.id);
+    assert.equal(player.tier3[root][ultimate.id], 0);
+    assert.equal(player.upgradePoints, ULTIMATE_POINT_COST - 1);
+    player.upgradePoints = ULTIMATE_POINT_COST;
+    match.buyTier3(root, ultimate.id);
+    assert.equal(player.upgradePoints, 0);
+    assert.equal(player.energy, flux);
     const before = match.snapshot().players.human;
     assert.equal(before.tier3[root][ultimate.id], 1, `${ultimate.id} did not unlock`);
-    if (ultimate.id === 'bioforgeProgram') for (const kind of ['chimera','abomination','hp','armor','speed']) match.buyBioforgeContract(kind);
+    if (ultimate.id === 'bioforgeProgram') {
+      player.upgradePoints = 6;
+      for (const kind of ['chimera','abomination','hp','armor','speed']) match.buyBioforgeContract(kind);
+      assert.equal(player.upgradePoints, 0);
+    }
     if (ultimate.id === 'commandOverride') { match.setPriority('manual'); }
     if (active.has(ultimate.id)) match.activateUltimate(ultimate.id,.5,'right');
     for (let tick=0; tick<320; tick+=1) match.step(.1);

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FORTRESS } from '../web/turret-motion.mjs';
-import { upgradeMaxRank } from '../dist/live.mjs';
+import { ULTIMATE_POINT_COST, upgradeMaxRank } from '../dist/live.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -633,10 +633,27 @@ async function verifyAiming(base) {
     await exposeMatch(page);
     await page.goto(base);
     await page.locator('#start').click();
-    await page.evaluate(() => {
-      window.aimingTestMatch.players.human.upgradePoints = 4;
-    });
-
+    await page.evaluate(cost => {
+      const player = window.aimingTestMatch.players.human;
+      player.tower.damage = 1;
+      player.tier2.damage.multishot = 5;
+      player.upgradePoints = cost - 1;
+    }, ULTIMATE_POINT_COST);
+    const vector = page.locator('[data-node="vectorReversal"]');
+    await vector.click();
+    assert.equal(await vector.locator('small').textContent(), ULTIMATE_POINT_COST + ' points');
+    assert.equal(await vector.getAttribute('data-unaffordable'), '');
+    assert.equal(await page.locator('[data-panel-flux]').textContent(), (ULTIMATE_POINT_COST - 1) + ' points');
+    await vector.click();
+    assert.equal(await vector.getAttribute('data-owned'), null);
+    await page.evaluate(cost => { window.aimingTestMatch.players.human.upgradePoints = cost; }, ULTIMATE_POINT_COST);
+    await page.waitForFunction(() => !document.querySelector('[data-node="vectorReversal"]').hasAttribute('data-unaffordable'));
+    const flux = await page.locator('#portrait-flux').textContent();
+    await vector.click();
+    assert.equal(await vector.locator('small').textContent(), 'Unlocked');
+    assert.equal(await page.locator('#portrait-flux').textContent(), flux);
+    assert.equal(await page.locator('[data-panel-flux]').textContent(), '0 points');
+    await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 4; });
     await chooseFamily(page, 'Utility');
     const root = page.locator('[data-node="overdrive"]');
     await root.click();
@@ -653,12 +670,12 @@ async function verifyAiming(base) {
     await page.waitForFunction(() => document.querySelector('[data-node="orbitalBreach"]').hasAttribute('data-unaffordable'));
     await orbital.click();
     assert.equal(await orbital.getAttribute('data-locked'), null, 'an eligible Ultimate short on points is not locked');
-    assert.equal(await orbital.locator('small').textContent(), '1 point');
-    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Need 1 point.');
+    assert.equal(await orbital.locator('small').textContent(), ULTIMATE_POINT_COST + ' points');
+    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Need ' + ULTIMATE_POINT_COST + ' points.');
     await orbital.click();
     assert.equal(await orbital.getAttribute('data-owned'), null);
     assert.equal(await page.evaluate(() => window.aimingTestMatch.players.human.upgradePoints), 0);
-    await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 1; });
+    await page.evaluate(cost => { window.aimingTestMatch.players.human.upgradePoints = cost; }, ULTIMATE_POINT_COST);
     await page.waitForFunction(() => !document.querySelector('[data-node="orbitalBreach"]').hasAttribute('data-unaffordable'));
     assert.equal(await edge.getAttribute('data-owned'), null);
     assert.equal(await page.locator('[data-aim-ultimate="orbitalBreach"]').count(), 0);
