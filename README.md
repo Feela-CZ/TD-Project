@@ -8,7 +8,7 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - 60-wave deterministic combat loop with delayed physical Rounds.
 - Three upgrade branches: **Offense**, **Mutation**, and **Utility**.
 - All Offense upgrades cost Flux. Mutation and Utility share upgrade points earned from weighted Kethra kills.
-- Offense has nine Tier I and five Tier II ranks. Mutation and Utility have three ranks per Tier I or II upgrade. Each Ultimate requires its matching specialization at maximum rank.
+- Offense has nine Tier I and five Tier II ranks. Each Offense specialization requires rank 5 in its matching Tier I upgrade. Mutation and Utility have three ranks per Tier I or II upgrade. Each Ultimate requires its matching specialization at maximum rank.
 - Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
 

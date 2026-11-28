@@ -1,4 +1,4 @@
-import { LiveMatch } from '../dist/live.mjs';
+import { LiveMatch, tier2RequiredRank } from '../dist/live.mjs';
 
 const runs = Number(process.argv.find((value) => value.startsWith('--runs='))?.slice(7) ?? 24);
 const seeds = Array.from({ length: Number.isInteger(runs) && runs > 0 ? runs : 24 }, (_, index) => 20260825 + index);
@@ -6,10 +6,11 @@ const V1 = { requiemL2Transfer:.75, hpGrowthFromWave11:12 };
 const V2 = { ...V1, critChanceL1:.10, critChanceL2:.20, staticL1:.40, staticL2:.62 };
 const V3 = { ...V1, batteryL1Threshold:250,batteryL2Threshold:250,batteryHighThreshold:400,batteryL1Count:1,batteryL2Count:2,batteryHighCount:3,armorNetL1:.35,armorNetL2:.60,emergencyL1Chance:.75,inertialL1:.002,inertialL2:.003,inertialCapL1:.12,inertialCapL2:.22,kineticL1Threshold:45,kineticL2Threshold:30,kineticL1Speed:.30,kineticL2Speed:.55 };
 const variants = { V0:{}, V1, V2, V3, V4:{...V2,...V3}, V5:{...V2,...V3,multishotL2Chance:.22,requiemL2Transfer:.65,hpGrowthFromWave11:13} };
+const foundation = root => Array.from({ length:tier2RequiredRank(root) }, () => ['r','tower',root]);
 const strategies = {
-  damage:[['r','tower','damage'],['t','damage','reaper'],['t','damage','reaper'],['t','damage','cryo'],['t','damage','cryo']],
-  attackSpeed:[['r','tower','attackSpeed'],['t','attackSpeed','requiem'],['t','attackSpeed','requiem'],['t','attackSpeed','rhythm'],['t','attackSpeed','rhythm']],
-  crit:[['r','tower','crit'],['t','crit','critChance'],['t','crit','critChance'],['t','crit','staticCharge'],['t','crit','staticCharge']],
+  damage:[...foundation('damage'),['t','damage','reaper'],['t','damage','reaper'],['t','damage','cryo'],['t','damage','cryo']],
+  attackSpeed:[...foundation('attackSpeed'),['t','attackSpeed','requiem'],['t','attackSpeed','requiem'],['t','attackSpeed','rhythm'],['t','attackSpeed','rhythm']],
+  crit:[...foundation('crit'),['t','crit','critChance'],['t','crit','critChance'],['t','crit','staticCharge'],['t','crit','staticCharge']],
   interest:[['r','tower','interest'],['t','interest','echo'],['t','interest','echo'],['t','interest','battery'],['t','interest','battery']],
   defense:[['r','mutation','speed'],['t','speed','kinetic'],['t','speed','kinetic'],['r','mutation','armor'],['t','armor','armorNet'],['t','armor','armorNet']]
 };

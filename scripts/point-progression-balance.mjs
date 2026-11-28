@@ -22,8 +22,8 @@ const offensePlans = {
   },
   precision: {
     opening: [
-      ...root('tower', 'damage', 3), ...root('tower', 'crit', 2), ...spec('damage', 'multishot', 2),
-      ...root('tower', 'damage', 3), ...root('tower', 'crit', 4), ...spec('damage', 'multishot', 3),
+      ...root('tower', 'damage', 3), ...root('tower', 'crit', 2), ...root('tower', 'damage', 2), ...spec('damage', 'multishot', 2),
+      ...root('tower', 'damage'), ...root('tower', 'crit', 4), ...spec('damage', 'multishot', 3),
       ...spec('crit', 'critChance', 5), ...spec('crit', 'critMultiplier', 3)
     ],
     development: [

@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
 import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
@@ -292,7 +292,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     if (!offer || description.open || familyTransition) return;
     cancelHold();
     const active = offer.id === 'overdrive' || offer.kind === 'active';
-    const requirement = offer.tier === 2 ? `${nodes.get(currentRoot()).offer.label} at rank 1`
+    const requirement = offer.tier === 2 ? `${nodes.get(currentRoot()).offer.label} at rank ${tier2RequiredRank(currentRoot())}`
       : offer.tier === 3 ? `${nodes.get(offer.choice).offer.label} at rank ${upgradeMaxRank(currentRoot(), 2)}` : '';
     text(descriptionTier, TIER_LABELS[offer.tier - 1] + (active ? ' · Active' : ''));
     text(descriptionTitle, offer.label);

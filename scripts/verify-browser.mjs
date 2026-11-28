@@ -665,11 +665,19 @@ async function verifyAiming(base) {
     await page.locator('#start').click();
     await page.evaluate(cost => {
       const player = window.aimingTestMatch.players.human;
-      player.tower.damage = 1;
-      player.tier2.damage.multishot = 5;
+      player.tower.damage = 4;
       player.upgradePoints = 3;
       player.energy = cost - 1;
     }, fluxCost);
+    const splitVolley = page.locator('[data-node="multishot"]');
+    await splitVolley.click();
+    assert.equal(await splitVolley.getAttribute('data-locked'), '');
+    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Reach rank 5 in the basic upgrade first.');
+    await splitVolley.click();
+    assert.equal(await splitVolley.getAttribute('data-owned'), null);
+    await page.evaluate(() => { window.aimingTestMatch.players.human.tower.damage = 5; });
+    await page.waitForFunction(() => !document.querySelector('[data-node="multishot"]').hasAttribute('data-locked'));
+    await page.evaluate(() => { window.aimingTestMatch.players.human.tier2.damage.multishot = 5; });
     const vector = page.locator('[data-node="vectorReversal"]');
     await vector.click();
     await page.waitForFunction(() => document.querySelector('[data-node="vectorReversal"]').hasAttribute('data-unaffordable'));

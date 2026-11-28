@@ -26,6 +26,7 @@ export const upgradeCurrency = (root) => OFFENSE_ROOTS.includes(root) ? 'flux' :
 export const upgradePointCost = (tier) => tier === 3 ? ULTIMATE_POINT_COST : 1;
 export const killFluxForCreep = (wave, completedLaps) => killFluxByBand(wave, completedLaps, 0, LIVE_KILL_FLUX_BY_WAVE_BAND);
 const upgradePointTarget = (earned) => UPGRADE_POINT_REQUIREMENTS[Math.min(earned, UPGRADE_POINT_REQUIREMENTS.length - 1)];
+export const tier2RequiredRank = (root) => upgradeCurrency(root) === 'flux' ? 5 : 1;
 export function upgradeMaxRank(root, tier) {
   if (tier === 3) return 1;
   return upgradeCurrency(root) === 'point' ? SIDE_MAX_LEVEL : tier === 1 ? TIER1_MAX_LEVEL : TIER2_MAX_LEVEL;
@@ -401,7 +402,8 @@ export class LiveMatch {
     const p = this.players[id];
     const known = tier2Choice(root, choice);
     if (!known) return false;
-    if (!rootLvl(p, root)) return this.#reject('Tier II requires rank 1 in its matching Tier I family.', quiet);
+    const requiredRank = tier2RequiredRank(root);
+    if (rootLvl(p, root) < requiredRank) return this.#reject('Tier II requires rank ' + requiredRank + ' in its matching Tier I family.', quiet);
     const current = lvl(p, root, choice);
     if (current >= upgradeMaxRank(root, 2)) return this.#reject('This Tier II choice is at maximum.', quiet);
     if (!current && Object.values(p.tier2[root]).filter(Boolean).length >= 2) return this.#reject('Two Tier II specializations are already committed.', quiet);

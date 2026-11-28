@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
+import { LiveMatch, UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
 import { upgradeBlock, upgradeCost } from '../web/upgrade-state.mjs';
 
 let purchases=0;
@@ -11,9 +11,13 @@ for(const [groupIndex,group] of UPGRADE_GROUPS.entries()) {
       match.players.human.upgradePoints=100;
       const max = upgradeMaxRank(root, 2);
       const check=(tier,item,choice=skill.id)=>upgradeBlock(match.snapshot(),{tier,root,choice,groupIndex,item,running:true});
-      assert.match(check(2,{...skill,level:0,max}),/Unlock the basic upgrade/);
-      const p=match.players.human;
-      match.buy(root in p.tower?'tower':'mutation',root);
+      const required = tier2RequiredRank(root);
+      const p = match.players.human;
+      const branch = root in p.tower ? 'tower' : 'mutation';
+      for (let rank = 0; rank < required; rank++) {
+        assert.match(check(2, {...skill, level:0, max}), /basic upgrade/);
+        match.buy(branch, root);
+      }
       const balance = currency => currency === 'point' ? p.upgradePoints : p.energy;
       for(let rank=0;rank<max;rank++) {
         assert.equal(check(2,{...skill,level:rank,max}), '');

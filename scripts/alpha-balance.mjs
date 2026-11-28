@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LiveMatch, upgradeCurrency } from '../dist/live.mjs';
+import { LiveMatch, tier2RequiredRank, upgradeCurrency } from '../dist/live.mjs';
 
 const runs = positive(process.argv.find((value) => value.startsWith('--runs='))?.slice(7), 24);
 const output = resolve(process.cwd(), process.argv.find((value) => value.startsWith('--output='))?.slice(9) ?? 'results/alpha-tier3-baseline');
@@ -93,12 +93,33 @@ const plans = {
 };
 
 const report = { generatedAt:new Date().toISOString(), runs, seeds, killFluxMultiplier, interestRateMultiplier, model:controlled?'LiveMatch at 0.1-second deterministic ticks; test-only starting Flux and points to exercise legal Ultimate interactions.':solo?'Solo progression LiveMatch at 0.1-second deterministic ticks; no bot purchases, no opponent terminal, standard incoming Kethra, and no injected Flux.':'LiveMatch at 0.1-second deterministic ticks; no injected Flux; Tier-III plans are retried only after legal prerequisites and real affordability.', scenarios:{} };
-for (const [name, plan] of Object.entries(plans)) validatePlan(name, plan);
-for (const [name, plan] of Object.entries(plans)) report.scenarios[name] = summarize(seeds.map((seed) => play(seed, plan)));
+for (const [name, authored] of Object.entries(plans)) {
+  const plan = withTier2Prerequisites(authored);
+  validatePlan(name, plan);
+  report.scenarios[name] = summarize(seeds.map(seed => play(seed, plan)));
+}
 await mkdir(output, { recursive:true });
 await writeFile(resolve(output,'simulation-report.json'), `${JSON.stringify(report,null,2)}\n`);
 await writeFile(resolve(output,'simulation-report.md'), markdown(report));
 console.log(`Alpha balance report: ${resolve(output,'simulation-report.md')}`);
+
+function withTier2Prerequisites(plan) {
+  const ranks = new Map();
+  const adjusted = [];
+  for (const intent of plan) {
+    const [kind, a, b, rank] = intent;
+    if (kind === 'root') {
+      if ((ranks.get(b) ?? 0) >= rank) continue;
+      ranks.set(b, rank);
+    } else if (kind === 'tier2' && upgradeCurrency(a) === 'flux' && (ranks.get(a) ?? 0) < tier2RequiredRank(a)) {
+      const required = tier2RequiredRank(a);
+      adjusted.push(['root', 'tower', a, required]);
+      ranks.set(a, required);
+    }
+    adjusted.push(intent);
+  }
+  return adjusted;
+}
 
 function validatePlan(name, plan) {
   const match = new LiveMatch(1, { botEnabled:false });

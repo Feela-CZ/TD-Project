@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, tier2RequiredRank, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
 
 export function upgradeCost(player, tier, root) {
   const currency = upgradeCurrency(root);
@@ -15,7 +15,10 @@ function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
   if (item.level >= item.max) return 'Maximum rank';
   if (tier===1 && !item.level && group.nodes.filter(([id])=>(id in p.tower?p.tower:p.mutations)[id]>0).length>=2) return 'You can unlock two basic upgrades per category.';
   if (tier===2) {
-    if (!(root in p.tower?p.tower:p.mutations)[root]) return 'Unlock the basic upgrade first.';
+    const requiredRank = tier2RequiredRank(root);
+    if ((root in p.tower ? p.tower : p.mutations)[root] < requiredRank) {
+      return requiredRank === 1 ? 'Unlock the basic upgrade first.' : 'Reach rank ' + requiredRank + ' in the basic upgrade first.';
+    }
     if (!item.level && Object.values(p.tier2[root]).filter(Boolean).length>=2) return 'You can unlock two specializations per basic upgrade.';
   }
   if (tier===3) {

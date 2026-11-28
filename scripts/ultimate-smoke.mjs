@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, offenseUltimateCost, ULTIMATE_POINT_COST, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, offenseUltimateCost, ULTIMATE_POINT_COST, tier2RequiredRank, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
 
 const active = new Set(['signalCorruption','nullifyingPurge','orbitalBreach','conjunctionSpheres']);
 const results = [];
@@ -9,7 +9,8 @@ for (const [root, ultimates] of Object.entries(TIER3_FAMILIES)) {
     const match = new LiveMatch(20260831 + results.length, { botEnabled:true });
     match.players.human.energy = 20_000;
     match.players.human.upgradePoints = 20;
-    match.buy(root === 'armor' || root === 'speed' || root === 'maxHp' ? 'mutation' : 'tower', root);
+    const branch = root in match.players.human.tower ? 'tower' : 'mutation';
+    for (let rank = 0; rank < tier2RequiredRank(root); rank++) match.buy(branch, root);
     for (let rank=1; rank<=upgradeMaxRank(root, 2); rank+=1) match.buyTier2(root,parent);
     const player = match.players.human;
     const currency = upgradeCurrency(root);
