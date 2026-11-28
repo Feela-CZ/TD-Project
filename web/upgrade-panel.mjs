@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, UPGRADE_POINT_THRESHOLD, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
 import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
@@ -23,7 +23,6 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   const heading = panel.querySelector('[data-upgrade-heading]');
   const balance = panel.querySelector('[data-panel-flux]');
   const progress = panel.querySelector('[data-point-progress]');
-  progress.max = UPGRADE_POINT_THRESHOLD;
   const detail = panel.querySelector('.upgrade-detail');
   const name = detail.querySelector('[data-upgrade-name]');
   const kind = detail.querySelector('[data-upgrade-kind]');
@@ -150,10 +149,13 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     buildTree();
     const p = player();
     const destination = nodes.get(selected)?.offer;
-    const showPoints = groupIndex !== 0 || destination?.tier === 3;
+    const showPoints = groupIndex !== 0;
     text(balance, showPoints ? pointLabel(p.upgradePoints) : Math.floor(p.energy) + ' Flux');
     progress.hidden = !showPoints;
-    if (showPoints) progress.value = Math.min(UPGRADE_POINT_THRESHOLD, p.upgradeProgress);
+    if (showPoints) {
+      progress.max = p.upgradePointTarget;
+      progress.value = p.upgradeProgress;
+    }
     const root = destination ? currentRoot() : null;
     const specialization = destination?.tier === 3 ? destination.choice : null;
     familyTile.toggleAttribute('data-path', Boolean(destination));

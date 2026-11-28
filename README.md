@@ -7,12 +7,16 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - Matches against a bot with four selectable profiles.
 - 60-wave deterministic combat loop with delayed physical Rounds.
 - Three upgrade branches: **Offense**, **Mutation**, and **Utility**.
-- Offense ranks in Tier I and II cost Flux. Mutation, Utility and all Ultimates share upgrade points earned from weighted Kethra kills.
-- Offense has nine Tier I and five Tier II ranks. Mutation and Utility have three ranks per Tier I or II upgrade. Tier III costs three upgrade points (108 weighted kills) in every branch and requires the matching specialization at its maximum rank. Offense Ultimates become available at Wave 15.
+- All Offense upgrades cost Flux. Mutation and Utility share upgrade points earned from weighted Kethra kills.
+- Offense has nine Tier I and five Tier II ranks. Mutation and Utility have three ranks per Tier I or II upgrade. Each Ultimate requires its matching specialization at maximum rank.
 - Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
 
-A point is earned for every 36 points of weighted kills. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Points can be banked. Both sides follow these rules.
+Offense Ultimates are available from Wave 30. They cost 1,950 Flux plus 145 per Offense Tier II rank above 13. Regular Tier I and II prices increase with purchases in their respective tiers. Live kill Flux rises after Wave 20. Interest applies to a balance of up to 500 Flux.
+
+Upgrade points cost 36, 42, 55, 60, 68, 78, and then 90 weighted kills each. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Mutation and Utility Ultimates cost three points. Both sides can bank unspent points.
+
+Live Kethra gain 6 base HP per wave from Wave 11 onward. Bot profiles continue building Offense through the late game.
 
 This is an early playtest build. Balance, the bot, effects, and the UI are actively being iterated.
 
@@ -44,7 +48,7 @@ make `playwright` available to Node or point `PLAYWRIGHT_MODULE` to an existing
 installation. Install Chromium through Playwright or set `KETHRA_BROWSER`
 to a local Chromium-based executable.
 
-After building, run `node scripts/point-progression-balance.mjs 6` to compare four progression plans against each bot profile. The argument sets the number of seeds per scenario.
+After building, run `node scripts/point-progression-balance.mjs 6` to compare saving for an Offense Ultimate with developing more Tower upgrades, or to compare Mutation and Utility. The argument sets the number of seeds per scenario.
 
 ## Portable tester build
 

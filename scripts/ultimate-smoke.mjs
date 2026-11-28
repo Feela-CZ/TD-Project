@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, ULTIMATE_POINT_COST, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, offenseUltimateCost, ULTIMATE_POINT_COST, ultimateUnlockWave, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
 import { RULES } from '../dist/core.mjs';
 
 const active = new Set(['signalCorruption','nullifyingPurge','orbitalBreach','conjunctionSpheres']);
@@ -16,15 +16,19 @@ for (const [root, ultimates] of Object.entries(TIER3_FAMILIES)) {
     match.time = (wave - 1) * RULES.waveSeconds;
     for (const spawns of Object.values(match.waveSpawns)) spawns.fill(RULES.creepsPerWave, 1, wave);
     const player = match.players.human;
-    const flux = player.energy;
-    player.upgradePoints = ULTIMATE_POINT_COST - 1;
+    const currency = upgradeCurrency(root);
+    const field = currency === 'flux' ? 'energy' : 'upgradePoints';
+    const other = currency === 'flux' ? 'upgradePoints' : 'energy';
+    const cost = currency === 'flux' ? offenseUltimateCost(upgradeMaxRank(root, 2)) : ULTIMATE_POINT_COST;
+    const otherBalance = player[other];
+    player[field] = cost - 1;
     match.buyTier3(root, ultimate.id);
     assert.equal(player.tier3[root][ultimate.id], 0);
-    assert.equal(player.upgradePoints, ULTIMATE_POINT_COST - 1);
-    player.upgradePoints = ULTIMATE_POINT_COST;
+    assert.equal(player[field], cost - 1);
+    player[field] = cost;
     match.buyTier3(root, ultimate.id);
-    assert.equal(player.upgradePoints, 0);
-    assert.equal(player.energy, flux);
+    assert.equal(player[field], 0);
+    assert.equal(player[other], otherBalance);
     const before = match.snapshot().players.human;
     assert.equal(before.tier3[root][ultimate.id], 1, `${ultimate.id} did not unlock`);
     if (ultimate.id === 'bioforgeProgram') {

@@ -33,7 +33,7 @@ function play(seed, profile, plan) {
   const match = new LiveMatch(seed, { botProfile:profile });
   const queues = { flux:[], point:[] };
   const cursor = { flux:0, point:0 };
-  for (const intent of plan) queues[upgradeCurrency(intent[0] === 'root' ? intent[2] : intent[1], intent[0] === 'ultimate' ? 3 : 1)].push(intent);
+  for (const intent of plan) queues[upgradeCurrency(intent[0] === 'root' ? intent[2] : intent[1])].push(intent);
   for (let tick = 0; tick < 27000 && !match.result; tick += 1) {
     if (tick % 5 === 0) {
       for (const [currency, queue] of Object.entries(queues)) {

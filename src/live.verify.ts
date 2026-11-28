@@ -1,6 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, ULTIMATE_POINT_COST, UPGRADE_POINT_THRESHOLD, ultimateUnlockWave, upgradeMaxRank, visualLaneForCreep } from './live.ts';
+import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, killFluxForCreep as liveKillFluxForCreep, ultimateUnlockWave, upgradeMaxRank, visualLaneForCreep } from './live.ts';
 import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
 
 function advance(match, seconds) {
@@ -31,7 +31,8 @@ const secondHumanFoundation = new LiveMatch(77, { botEnabled:false });
 secondHumanFoundation.buyFor('bot', 'tower', 'damage');
 assert.equal(secondHumanFoundation.snapshot().players.bot.tower.damage, 1, 'the shared match core must accept an explicit second-player purchase');
 assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [35, 44], 'Ordnance rank 9 must raise the innate base Round range by its declared percentage');
-assert.equal(authoredCreepHp(30), 379, 'the live client must share approved +11 wave HP scaling');
+assert.equal(authoredCreepHp(30), 379, 'the baseline headless curve is reproducible');
+assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [8, 8, 11, 14, 17, 20]);
 assert.deepEqual([1, 11, 21, 31, 41, 51].map((wave) => killFluxForCreep(wave, 0)), [8, 9, 11, 13, 16, 20], 'first-lap kill Flux must use the approved whole-number wave bands');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(1, lap)), [8, 6, 4, 3], 'early Kethra rewards must decay proportionally by completed lap');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(60, lap)), [20, 15, 11, 8], 'late Kethra rewards must lose meaningful Flux on every completed lap');
@@ -108,40 +109,44 @@ ultimateTree.buy('tower', 'damage');
 ultimateTree.players.human.energy = 5000;
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'multishot');
 const ultimatePlayer = ultimateTree.players.human;
-const ultimateFlux = ultimatePlayer.energy;
+const earlyUltimateCost = offenseUltimateCost(TIER2_MAX_LEVEL);
+assert.equal(offenseUltimateCost(13), earlyUltimateCost);
+assert.equal(offenseUltimateCost(20) - earlyUltimateCost, 7 * 145);
 const unlockWave = ultimateUnlockWave('damage');
+assert.equal(unlockWave, 30);
 const unlockTime = (unlockWave - 1) * RULES.waveSeconds;
 ultimateTree.time = unlockTime - .1;
+ultimatePlayer.energy = earlyUltimateCost;
 ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
 ultimateTree.buyTier3('damage', 'vectorReversal');
 assert.equal(ultimateTree.snapshot().wave, unlockWave - 1);
-assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'the matching max rank and a full balance cannot bypass the wave gate');
-assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
-assert.equal(ultimatePlayer.energy, ultimateFlux);
+assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'the matching max rank and Flux cannot bypass the wave gate');
+assert.equal(ultimatePlayer.energy, earlyUltimateCost);
 const ultimateBot = ultimateTree.players.bot;
 ultimateBot.tier2.damage.multishot = TIER2_MAX_LEVEL;
-ultimateBot.upgradePoints = ULTIMATE_POINT_COST;
+ultimateBot.energy = earlyUltimateCost;
 ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
 assert.equal(ultimateBot.tier3.damage.vectorReversal, 0);
-assert.equal(ultimateBot.upgradePoints, ULTIMATE_POINT_COST);
+assert.equal(ultimateBot.energy, earlyUltimateCost);
 ultimateTree.time = unlockTime;
 assert.equal(ultimateTree.snapshot().wave, unlockWave);
 ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
 assert.equal(ultimateBot.tier3.damage.vectorReversal, 1);
-assert.equal(ultimateBot.upgradePoints, 0);
-ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST - 1;
+assert.equal(ultimateBot.energy, 0);
+ultimatePlayer.energy--;
 ultimateTree.buyTier3('damage', 'vectorReversal');
-assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'Flux cannot cover a missing upgrade point');
-assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST - 1);
-ultimatePlayer.upgradePoints++;
-ultimateTree.buyTier3('damage', 'vectorReversal');
-assert.equal(ultimatePlayer.upgradePoints, 0);
-assert.equal(ultimatePlayer.energy, ultimateFlux);
-assert.equal(ultimateTree.snapshot().players.human.tier3.damage.vectorReversal, 1, 'the exact Tier-II rank 5 must unlock its matching Ultimate');
-for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'reaper');
-ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
-ultimateTree.buyTier3('damage', 'cullingEdict');
+assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'a point balance cannot cover missing Flux');
 assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
+ultimatePlayer.energy++;
+ultimateTree.buyTier3('damage', 'vectorReversal');
+assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
+assert.equal(ultimatePlayer.energy, 0);
+assert.equal(ultimateTree.snapshot().players.human.tier3.damage.vectorReversal, 1, 'the exact Tier-II rank 5 must unlock its matching Ultimate');
+ultimatePlayer.energy = earlyUltimateCost + 1000;
+for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'reaper');
+const beforeBlockedUltimate = ultimatePlayer.energy;
+ultimateTree.buyTier3('damage', 'cullingEdict');
+assert.equal(ultimatePlayer.energy, beforeBlockedUltimate);
 assert.equal(ultimateTree.snapshot().players.human.tier3.damage.cullingEdict, 0, 'one acquired Ultimate must lock all other Ultimates in its top-level branch');
 
 const pointMatch = new LiveMatch(92, { botEnabled:false });
@@ -154,7 +159,7 @@ pointMatch.buy('tower', 'interest');
 assert.equal(pointPlayer.mutations.armor, 0);
 assert.equal(pointPlayer.tower.interest, 0);
 const pattern = structuredClone(pointPlayer.creeps[0]);
-pointPlayer.upgradeProgress = UPGRADE_POINT_THRESHOLD - 3;
+pointPlayer.upgradeProgress = UPGRADE_POINT_REQUIREMENTS[0] - 3;
 pointPlayer.creeps = [
   { ...pattern, id:21, hp:0, weight:4, reward:4, completedLaps:2 },
   { ...pattern, id:22, hp:0, weight:1, reward:1, boss:'carapace' },
@@ -163,6 +168,7 @@ pointPlayer.creeps = [
 advance(pointMatch, .05);
 assert.equal(pointPlayer.upgradePoints, 1);
 assert.equal(pointPlayer.upgradeProgress, 2.5, 'fusion and boss rewards carry over; spawned extras give no points');
+assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[1]);
 const fluxBefore = pointPlayer.energy;
 pointMatch.buy('mutation', 'armor');
 assert.equal(pointPlayer.mutations.armor, 1);
@@ -172,6 +178,12 @@ assert.equal(pointMatch.snapshot().players.human.nextTier1Cost, initialOffensePr
 pointMatch.buy('tower', 'damage');
 assert.equal(pointPlayer.upgradePoints, 0);
 assert.equal(pointPlayer.energy, fluxBefore - initialOffensePrice);
+pointPlayer.upgradeProgress = UPGRADE_POINT_REQUIREMENTS[1] - .5;
+pointPlayer.creeps = [{...pattern, hp:0}];
+advance(pointMatch, .05);
+assert.equal(pointPlayer.upgradePoints, 1);
+assert.equal(pointPlayer.upgradeProgress, .5);
+assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[2], 'spending points does not reset the earning curve');
 pointPlayer.upgradePoints = 7 + ULTIMATE_POINT_COST;
 pointMatch.buy('tower', 'interest');
 assert.equal(pointMatch.snapshot().players.human.overloadCap, 106);
@@ -194,6 +206,7 @@ assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .34) <
 pointMatch.restart();
 assert.equal(pointMatch.players.human.upgradePoints, 0);
 assert.equal(pointMatch.players.human.upgradeProgress, 0);
+assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[0]);
 
 const reclamation = new LiveMatch(543, { botEnabled:false });
 advance(reclamation, .05);
@@ -381,6 +394,11 @@ const economyState = economy.snapshot().players.human;
 assert.equal(economyState.interestEnergy, 1, 'at 0.25% on 150 Flux, the third fractional interest tick must pay a whole Flux');
 assert.equal(economyState.earnedEnergy, 1, 'cumulative earned Flux must exclude starting Flux and retain whole numbers');
 assert.ok(economyState.nextInterestIn > 5.9 && economyState.nextInterestIn <= 6, 'the next-interest countdown must reset after a tick');
+
+const savings = new LiveMatch(88, { botEnabled:false });
+savings.players.human.energy = 2500;
+advance(savings, 6.05);
+assert.equal(savings.players.human.interestEnergy, 1, 'interest only accrues on the first 500 Flux');
 
 const critical = new LiveMatch(11);
 critical.players.human.tower.crit = 1;

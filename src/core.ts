@@ -39,10 +39,10 @@ export function controlNexusRewardFloor(level) {
   return level <= 0 ? 2 : 3 + (Math.min(TIER1_MAX_LEVEL, level) - 1) * .25;
 }
 /** @param {number} wave */
-export function baseKillFluxForWave(wave) { return KILL_FLUX_BY_WAVE_BAND[Math.min(KILL_FLUX_BY_WAVE_BAND.length - 1, Math.max(0, Math.floor((wave - 1) / 10)))]; }
+export function baseKillFluxForWave(wave, bandRewards = KILL_FLUX_BY_WAVE_BAND) { return bandRewards[Math.min(bandRewards.length - 1, Math.max(0, Math.floor((wave - 1) / 10)))]; }
 /** @param {number} wave @param {number} completedLaps @param {number} [controlNexusLevel] */
-export function killFluxForCreep(wave, completedLaps, controlNexusLevel = 0) {
-  return Math.max(controlNexusRewardFloor(controlNexusLevel), Math.floor(baseKillFluxForWave(wave) * Math.pow(.75, Math.max(0, Math.floor(completedLaps)))));
+export function killFluxForCreep(wave, completedLaps, controlNexusLevel = 0, bandRewards = KILL_FLUX_BY_WAVE_BAND) {
+  return Math.max(controlNexusRewardFloor(controlNexusLevel), Math.floor(baseKillFluxForWave(wave, bandRewards) * Math.pow(.75, Math.max(0, Math.floor(completedLaps)))));
 }
 
 // A Boss Incursion upgrades every natural Kethra in each fifth wave. It is a
