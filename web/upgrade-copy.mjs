@@ -1,45 +1,40 @@
-import { ORDNANCE_DAMAGE_PER_RANK, interestRate, tierValue } from '../dist/core.mjs';
-import { ENTROPY_VECTOR_ODDS, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, controlNexusRewardFloor } from '../dist/live.mjs';
+import { ORDNANCE_DAMAGE_PER_RANK, tierValue } from '../dist/core.mjs';
+import { ENTROPY_VECTOR_ODDS, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
 
 const ranks = (count, row) => Array.from({ length: count }, (_, index) => [index + 1, ...row(index + 1)]);
 const decimal = value => Number(value.toFixed(2));
 const percent = value => decimal(value * 100) + '%';
 const seconds = value => value + ' s';
 const multiplier = value => decimal(value) + '×';
-const flux = value => value + ' Flux';
 const identity = value => value;
 
-function basic(label, value, facts = []) {
-  return { columns: ['Rank', label], rows: ranks(TIER1_MAX_LEVEL, rank => [value(rank)]), facts };
+function basic(label, value, facts = [], count = TIER1_MAX_LEVEL) {
+  return { columns: ['Rank', label], rows: ranks(count, rank => [value(rank)]), facts };
 }
 
 function specialization(id, columns, facts = []) {
   const stats = TIER2_RANK_STATS[id];
   return {
     columns: ['Rank', ...columns.map(([label]) => label)],
-    rows: ranks(TIER2_MAX_LEVEL, rank => columns.map(([, format], index) => format(stats[index][rank]))),
+    rows: ranks(stats[0].length - 1, rank => columns.map(([, format], index) => format(stats[index][rank]))),
     facts
   };
 }
 
 export const UPGRADE_DETAILS = {
   damage: basic('Base damage', rank => '+' + percent(rank * ORDNANCE_DAMAGE_PER_RANK), [
-    ['Permanent upgrades', '+1 flat damage each']
+    ['Offense upgrades', '+1 flat damage each']
   ]),
   attackSpeed: basic('Shots per second', rank => tierValue(rank, 1, 1.6, TIER1_MAX_LEVEL).toFixed(2)),
   crit: basic('Critical chance', rank => percent(tierValue(rank, 0, .30, TIER1_MAX_LEVEL))),
-  armor: basic('Damage reduction', rank => percent(tierValue(rank, 0, .15, TIER1_MAX_LEVEL)), [['Applies to', 'New Kethra sent to the opponent']]),
-  speed: basic('Movement speed', rank => '+' + percent(tierValue(rank, 0, .30, TIER1_MAX_LEVEL)), [['Applies to', 'New Kethra sent to the opponent']]),
-  maxHp: basic('Base health', rank => '+' + percent(tierValue(rank, 0, .30, TIER1_MAX_LEVEL)), [['Applies to', 'New Kethra sent to the opponent']]),
-  interest: basic('Interest per tick', rank => percent(interestRate(rank, .0025, .008)), [
-    ['Interval', '6 s'], ['Fractional Flux', 'Carries over to later ticks']
-  ]),
-  rewardFloor: basic('Minimum reward', rank => flux(controlNexusRewardFloor(rank)), [
-    ['Base minimum', '2 Flux'], ['Lap penalty', '25% per completed lap'], ['Fractional Flux', 'Carries over to later kills']
-  ]),
+  armor: basic('Damage reduction', rank => percent(SIDE_ROOT_RANK_STATS.armor[rank] * .05), [], upgradeMaxRank('armor', 1)),
+  speed: basic('Movement speed', rank => '+' + percent(SIDE_ROOT_RANK_STATS.speed[rank]), [], upgradeMaxRank('speed', 1)),
+  maxHp: basic('Base health', rank => '+' + percent(SIDE_ROOT_RANK_STATS.maxHp[rank]), [], upgradeMaxRank('maxHp', 1)),
+  interest: basic('Strain capacity', rank => '+' + SIDE_ROOT_RANK_STATS.interest[rank], [], upgradeMaxRank('interest', 1)),
+  rewardFloor: basic('Track in range', rank => percent(SIDE_ROOT_RANK_STATS.rewardFloor[rank]), [['Base coverage', '30%']], upgradeMaxRank('rewardFloor', 1)),
   overdrive: {
     columns: ['Rank', 'Targets', 'Fire rate'],
-    rows: ranks(TIER1_MAX_LEVEL, rank => [1 + Math.ceil(rank / 3), multiplier(1 + tierValue(rank, 0, 1.5, TIER1_MAX_LEVEL))]),
+    rows: ranks(upgradeMaxRank('overdrive', 1), rank => [SIDE_ROOT_RANK_STATS.overdriveTargets[rank], multiplier(SIDE_ROOT_RANK_STATS.overdriveSpeed[rank])]),
     facts: [['Duration', '4 s'], ['Cooldown', '120 s']]
   },
   multishot: {
@@ -67,16 +62,15 @@ export const UPGRADE_DETAILS = {
   reconstruction: specialization('reconstruction', [['Max HP restored', percent]], [['Trigger', 'Completing a lap']]),
   biomass: specialization('biomass', [['Max HP shared', percent]], [['Trigger', 'Death in the Killzone'], ['Recipients', 'Nearby allies in the Killzone']]),
   homeostasis: specialization('homeostasis', [['Interval', seconds]], [['Effect', 'Equalizes the health percentage of Kethra in the Killzone']]),
-  echo: specialization('echo', [['Payouts per purchase', identity]], [['Each payout', '3.5% of the purchase price'], ['Interval', 'One per interest tick']]),
-  battery: specialization('battery', [['At 300 Flux', identity], ['At 500 Flux¹', identity]], [['Count', 'Extra rounds per interest tick'], ['¹ At 500 Flux', 'Adds rounds to the 300 Flux payout']]),
-  recovery: specialization('recovery', [['Flux per payout', identity]], [['Payout threshold', '30 accumulated overkill damage']]),
-  painTolerance: specialization('painTolerance', [['Core strain capacity', identity]]),
-  expandedField: specialization('expandedField', [['Track in range', percent]]),
+  echo: specialization('echo', [['Strain reduction', percent]], [['Applies to', 'Kethra that have completed a lap']]),
+  battery: specialization('battery', [['Extra shots', identity]], [['Required strain', '70% of capacity'], ['Interval', '6 s']]),
+  recovery: specialization('recovery', [['Capacity bonus', value => '+' + value]], [['Trigger', 'At least 30 overkill damage'], ['Duration', '8 s, refreshes on a new trigger']]),
+  painTolerance: specialization('painTolerance', [['Strain capacity', value => '+' + value]]),
+  expandedField: specialization('expandedField', [['Extra coverage', value => '+' + decimal(value * 100) + ' pp']]),
   recon: {
     columns: ['Rank', 'Intel revealed'],
-    rows: ranks(TIER2_MAX_LEVEL, rank => [[
-      'Purchases and Core strain', 'Tier I upgrades', 'Tier II upgrades', 'Live unit mix and active cooldowns',
-      'Live health and full tree; reveals the battlefield'
+    rows: ranks(upgradeMaxRank('rewardFloor', 2), rank => [[
+      'Purchases and Core strain', 'Tier I and Tier II upgrades', 'Live battlefield, cooldowns and full tree'
     ][rank - 1]])
   },
   adrenaline: specialization('adrenaline', [['Speed bonus', value => '+' + percent(value)], ['Duration', seconds]], [['Cooldown', '42 s']]),
@@ -97,16 +91,16 @@ export const UPGRADE_DETAILS = {
   arcStagger: { facts: [['Target', 'Primary hit and the arc target'], ['Stop', '0.15 s, then gradual recovery'], ['Per-target cooldown', '2 s']] },
   burdenMatrix: { facts: [['Eligible carriers', 'Kethra at 25% health or more'], ['Below 25% health', '3% damage reduction per nearby carrier'], ['Reduction cap', '15%']] },
   chrysalisRebirth: { facts: [['Trigger', 'Failsafe Cocoon saves a Kethra'], ['Untargetable', '4 s'], ['Healing', 'Up to 40% health'], ['Shared cooldown', '20 s']] },
-  broodFracture: { facts: [['Offspring', '4 at the site of the kill'], ['Completed laps', 'Inherited from the Chimera'], ['Kill reward', '0 Flux']] },
+  broodFracture: { facts: [['Offspring', '4 at the site of the kill'], ['Completed laps', 'Inherited from the Chimera'], ['Kill rewards', 'No Flux or upgrade progress']] },
   inertiaBuffer: { facts: [['Peak reduction held', '4 s'], ['Fade', '1 s']] },
   pressureDrive: { facts: [['Each damaging hit', '+2.5% movement speed'], ['Duration', '2 s'], ['Stack limit', '10'], ['Minimum time between gains', '0.35 s']] },
   fractalBrood: { facts: [['Spawn chance', '12%'], ['Fragments', '2 or 3 faster units'], ['Health and reward', 'Split among the fragments']] },
   apexAscension: { facts: [['Health per lap', '+10%, up to 5 laps'], ['Carapace companion', '+0.6 armor each of those laps'], ['Kinesis companion', '+7.5% speed each of those laps']] },
   scavengerInstinct: { facts: [['Stored healing', 'Unused Biomass Pool at the death site'], ['Duration', '4 s'], ['Recipients', 'Injured Kethra passing nearby']] },
   aberrantGenesis: { facts: [['Health', '10 Kethra combined'], ['Movement speed', '85% of base'], ['Armor', '+3'], ['Regeneration', 'Inside the firing zone']] },
-  avariceEngine: { facts: [['Starts at', 'Wave 20'], ['Full strength', 'Wave 40'], ['At full strength', '+1 Flux per tick per 20 Flux earned from ordinary interest'], ['Payout cap', 'Current wave number']] },
-  bioforgeProgram: { facts: [['Unit contracts', 'Chimera or Abomination'], ['Stat contracts', 'Health, armor or speed'], ['Applies to', 'One eligible wave']] },
-  capitalPunishment: { facts: [['Direct damage', '+1% per 100 Flux spent on permanent upgrades'], ['Cap', '+45%']] },
+  avariceEngine: { facts: [['First lap', '15% less Core strain from Kethra'], ['Later laps', '30% less Core strain from Kethra']] },
+  bioforgeProgram: { facts: [['Unit contracts', 'Chimera or Abomination'], ['Stat contracts', 'Health, armor or speed'], ['Applies to', 'One eligible wave'], ['Cost', '1 point per contract; Abomination costs 2']] },
+  capitalPunishment: { facts: [['Reclamation bonus', '+12 strain capacity'], ['Duration', '12 s']] },
   redlineProtocol: { facts: [['Direct damage', '+1% per point of Core strain above 80'], ['At 90 strain', '+10%']] },
   commandOverride: { facts: [['Priority modes', 'Most laps, lowest health, highest health'], ['Manual', 'Select a specific enemy on the battlefield']] },
   signalCorruption: { facts: [['Duration', '6 s'], ['Targeting', 'Opponent switches targets when possible'], ['Protection', 'Each attacking Kethra can redirect one lethal hit to an ally'], ['Cooldown', '70 s']] },
@@ -126,8 +120,8 @@ export const UPGRADE_EFFECTS = {
   armor: 'New attacking Kethra take less damage.',
   speed: 'New attacking Kethra move faster.',
   maxHp: 'New attacking Kethra gain health.',
-  interest: 'Earn interest on unspent Flux.',
-  rewardFloor: 'Raises the minimum Flux earned from a kill.',
+  interest: 'Raises the Core strain limit.',
+  rewardFloor: 'Widens the firing sector.',
   overdrive: 'Temporarily fire faster and hit multiple targets.',
   multishot: 'Each shot can fire extra rounds.',
   reaper: 'Shots hit injured enemies harder.',
@@ -147,9 +141,9 @@ export const UPGRADE_EFFECTS = {
   reconstruction: 'Kethra heal when they complete a lap.',
   biomass: 'Dying Kethra heal nearby allies in the cannon’s firing zone.',
   homeostasis: 'Kethra in the firing zone periodically share health.',
-  echo: 'Purchases pay back some Flux over several interest payouts.',
-  battery: 'Saving enough Flux fires extra shots when interest pays out.',
-  recovery: 'Damage left over from kills earns Flux.',
+  echo: 'Kethra that have completed a lap contribute less Core strain.',
+  battery: 'Fires extra shots when Core strain is high.',
+  recovery: 'Heavy overkill briefly raises strain capacity.',
   painTolerance: 'Your fortress can handle more enemies before you lose.',
   expandedField: 'The cannon can hit enemies across more of the track.',
   recon: 'Reveal more of the bot’s upgrades and battlefield with each rank.',
@@ -174,9 +168,9 @@ export const UPGRADE_EFFECTS = {
   apexAscension: 'Kethra grow stronger each lap based on your other Mutation upgrade.',
   scavengerInstinct: 'Unused healing from Biomass Pool is saved for later.',
   aberrantGenesis: 'Ten Kethra can merge into an Abomination.',
-  avariceEngine: 'Earn extra Flux from interest, starting at wave 20.',
-  bioforgeProgram: 'Buy stronger units or stat bonuses for an upcoming wave against the bot.',
-  capitalPunishment: 'Flux spent on permanent upgrades increases cannon damage.',
+  avariceEngine: 'Echo Reserve also reduces strain from first-lap Kethra.',
+  bioforgeProgram: 'Spend upgrade points to strengthen an upcoming attack.',
+  capitalPunishment: 'Doubles the Reclamation bonus and extends its duration.',
   redlineProtocol: 'Your cannon deals more damage above 80 Core strain.',
   commandOverride: 'Choose how the cannon picks a target, or select an enemy yourself.',
   signalCorruption: 'Disrupt the bot’s targeting and give your attacking Kethra temporary protection.',

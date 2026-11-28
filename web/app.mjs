@@ -1,7 +1,8 @@
-import { LiveMatch, TIER2_MAX_LEVEL, TIER2_FAMILIES, TIER3_FAMILIES, killFluxForCreep, visualLaneForCreep } from '../dist/live.mjs';
+import { LiveMatch, BIOFORGE_CONTRACTS, upgradeMaxRank, TIER2_FAMILIES, TIER3_FAMILIES, killFluxForCreep, visualLaneForCreep } from '../dist/live.mjs';
 import { createGameAudio } from './game-audio.mjs';
 import { createTouchUi } from './touch-ui.mjs';
 import { createUpgradePanel } from './upgrade-panel.mjs';
+import { pointLabel } from './upgrade-state.mjs';
 import { createArenaArt } from './arena-art.mjs';
 import { createTurretMotion, FORTRESS } from './turret-motion.mjs';
 
@@ -29,6 +30,9 @@ const strainMeter = document.querySelector('#strain-meter');
 const waveTimer = document.querySelector('#incursion-next');
 const waveLabel = document.querySelector('#portrait-wave');
 const fluxLabel = document.querySelector('#portrait-flux');
+const pointBadge = document.querySelector('[data-upgrade-points]');
+const fullRecon = upgradeMaxRank('rewardFloor', 2);
+const strainValue = value => Number(value.toFixed(1));
 const strainLabel = document.querySelector('#overload');
 const createMatch = () => new LiveMatch(undefined, { botProfile: botProfile.value });
 let match = createMatch();
@@ -247,13 +251,12 @@ function formationPoint(progress, side, creepId) {
   // or any calculation in the deterministic match.
   return { x: point.x - dy / length * offset, y: point.y + dx / length * offset };
 }
-function creepReward(creep, player) { return killFluxForCreep(creep.wave, creep.completedLaps, player.tower.rewardFloor); }
-function creepColor(creep, player) {
+function creepColor(creep) {
   if (creep.boss) return '#f3ad4f';
-  const floor = killFluxForCreep(creep.wave, 99, player.tower.rewardFloor);
+  const floor = killFluxForCreep(creep.wave, 99);
   if (floor >= 5) return '#66d977';
-  const firstLap = killFluxForCreep(creep.wave, 0, player.tower.rewardFloor);
-  const progress = Math.max(0, Math.min(1, (firstLap - creepReward(creep, player)) / Math.max(1, firstLap - floor)));
+  const firstLap = killFluxForCreep(creep.wave, 0);
+  const progress = Math.max(0, Math.min(1, (firstLap - killFluxForCreep(creep.wave, creep.completedLaps)) / Math.max(1, firstLap - floor)));
   return `hsl(${120 * (1 - progress)} 72% 56%)`;
 }
 function seededUnit(value, salt = 0) {
@@ -313,7 +316,7 @@ function drawSide(player, side, color, visible) {
   });
   arenaArt.drawTower(color, pose);
   if (!visible) return;
-  for (const creep of player.creeps) { const point = points.get(creep.id); const hp = Math.max(0, creep.hp / creep.maxHp), radius=(creep.form?.includes('abomination')?18:creep.form?.includes('chimera')?12:creep.form==='fragment'?4:creep.form==='shard'?5:creep.form==='brood'?5:7)+(creep.boss?3:0); if (creep.slowUntil > snapshotTime) { context.strokeStyle = '#6ce5ff'; context.lineWidth = 2; context.shadowColor='#6ce5ff'; context.shadowBlur=8; context.beginPath(); context.arc(point.x, point.y + 5, radius+3, 0, Math.PI * 2); context.stroke(); context.shadowBlur=0; } if (creep.safeToken && creep.safeUntil > snapshotTime) { context.strokeStyle='#f7dc6f'; context.lineWidth=2; context.beginPath(); context.arc(point.x,point.y,radius+6,0,Math.PI*2); context.stroke(); } if (creep.chrysalisUntil > snapshotTime) { context.fillStyle='#c891ff77'; context.beginPath(); context.ellipse(point.x,point.y,radius+4,radius+8,0,0,Math.PI*2); context.fill(); } if (creep.burn) { context.fillStyle = '#ff8e46'; context.shadowColor='#ff5d3e'; context.shadowBlur=9; context.beginPath(); context.arc(point.x + radius*.7, point.y - radius, 3 + Math.sin(snapshotTime * 16 + creep.id), 0, Math.PI * 2); context.fill(); context.shadowBlur=0; } const baseColor = creep.boss?'#f3ad4f':creep.form?.includes('abomination')?'#b94c75':creep.form?.includes('chimera')?'#c47dff':creep.form==='fragment'?'#8bf2db':creepColor(creep, player); drawKethra(creep, point, radius, baseColor); drawEnemyHealth(point, radius, hp); }
+  for (const creep of player.creeps) { const point = points.get(creep.id); const hp = Math.max(0, creep.hp / creep.maxHp), radius=(creep.form?.includes('abomination')?18:creep.form?.includes('chimera')?12:creep.form==='fragment'?4:creep.form==='shard'?5:creep.form==='brood'?5:7)+(creep.boss?3:0); if (creep.slowUntil > snapshotTime) { context.strokeStyle = '#6ce5ff'; context.lineWidth = 2; context.shadowColor='#6ce5ff'; context.shadowBlur=8; context.beginPath(); context.arc(point.x, point.y + 5, radius+3, 0, Math.PI * 2); context.stroke(); context.shadowBlur=0; } if (creep.safeToken && creep.safeUntil > snapshotTime) { context.strokeStyle='#f7dc6f'; context.lineWidth=2; context.beginPath(); context.arc(point.x,point.y,radius+6,0,Math.PI*2); context.stroke(); } if (creep.chrysalisUntil > snapshotTime) { context.fillStyle='#c891ff77'; context.beginPath(); context.ellipse(point.x,point.y,radius+4,radius+8,0,0,Math.PI*2); context.fill(); } if (creep.burn) { context.fillStyle = '#ff8e46'; context.shadowColor='#ff5d3e'; context.shadowBlur=9; context.beginPath(); context.arc(point.x + radius*.7, point.y - radius, 3 + Math.sin(snapshotTime * 16 + creep.id), 0, Math.PI * 2); context.fill(); context.shadowBlur=0; } const baseColor = creep.boss?'#f3ad4f':creep.form?.includes('abomination')?'#b94c75':creep.form?.includes('chimera')?'#c47dff':creep.form==='fragment'?'#8bf2db':creepColor(creep); drawKethra(creep, point, radius, baseColor); drawEnemyHealth(point, radius, hp); }
   for (const projectile of player.projectiles) {
     const target = points.get(projectile.targetId);
     const origin = motion.originFor(projectile.firedAt);
@@ -363,11 +366,11 @@ function drawFogOverlay(reconLevel, opponent) {
   if (reconLevel > 0) {
     context.fillStyle = '#97a8cc';
     context.font = '600 11px system-ui';
-    context.fillText(`Core strain ${opponent.load} / ${opponent.overloadCap}`, 210, 362);
+    context.fillText(`Core strain ${strainValue(opponent.load)} / ${opponent.overloadCap}`, 210, 362);
   }
 }
 const priorities = { default: 'Automatic', veteran: 'Most laps', lowest: 'Lowest health', highest: 'Highest health', manual: 'Manual' };
-const contracts = { chimera: ['Chimera', 90], abomination: ['Abomination', 180], hp: ['+20% health', 55], armor: ['+2 armor', 55], speed: ['+15% speed', 55] };
+const contracts = BIOFORGE_CONTRACTS;
 let abilityLayout = '';
 
 function refreshAbilityOptions(player, active) {
@@ -376,7 +379,7 @@ function refreshAbilityOptions(player, active) {
     button.setAttribute('aria-pressed', String(player.priorityMode === button.dataset.priority));
   }
   for (const button of optionList.querySelectorAll('[data-bioforge]')) {
-    button.disabled = !active || player.energy < contracts[button.dataset.bioforge][1];
+    button.disabled = !active || player.upgradePoints < contracts[button.dataset.bioforge][1];
   }
 }
 
@@ -388,7 +391,7 @@ function openAbilityOptions(trigger) {
     ? Object.entries(priorities).map(([id, label]) =>
       `<button type="button" data-priority="${id}">${label}</button>`).join('')
     : Object.entries(contracts).map(([id, [label, cost]]) =>
-      `<button type="button" data-bioforge="${id}">${label} · ${cost} Flux</button>`).join('');
+      `<button type="button" data-bioforge="${id}">${label} · ${pointLabel(cost)}</button>`).join('');
   refreshAbilityOptions(latestSnapshot.players.human, true);
   trigger.focus({ preventScroll: true });
   abilityOptions.showModal();
@@ -482,7 +485,7 @@ function useAbility(event) {
       (ultimate && after.ultimateCooldowns[ultimate] > before.ultimateCooldowns[ultimate])) {
     gameAudio.play('ability');
   }
-  if (bioforge && after.energy < before.energy) gameAudio.play('purchase');
+  if (bioforge && after.upgradePoints < before.upgradePoints) gameAudio.play('purchase');
   showStatus(priority ? `Target priority · ${priorities[priority]}` : snapshot.message);
   render(snapshot);
 }
@@ -499,6 +502,9 @@ function renderFieldControls(snapshot) {
   setText(start, snapshot.result ? 'Play again' : running ? paused ? 'Resume' : 'Pause' : 'Start match');
   start.classList.toggle('primary', !running || paused);
   setText(fluxLabel, String(Math.floor(human.energy)));
+  pointBadge.hidden = human.upgradePoints === 0;
+  setText(pointBadge, String(human.upgradePoints));
+  pointBadge.setAttribute("aria-label", pointLabel(human.upgradePoints));
   setText(waveLabel, `Wave ${snapshot.wave} / ${snapshot.maxWaves}${snapshot.wave % 5 === 0 ? ' · Boss' : ''}`);
   const finalWave = snapshot.wave === snapshot.maxWaves;
   const seconds = Math.ceil(snapshot.nextIncursionIn);
@@ -507,7 +513,7 @@ function renderFieldControls(snapshot) {
     setText(waveTimer, waveTime);
     waveTimer.setAttribute('aria-label', finalWave ? 'Final wave' : `Next wave in ${seconds} seconds`);
   }
-  setText(strainLabel, `${human.load} / ${human.overloadCap}`);
+  setText(strainLabel, `${strainValue(human.load)} / ${human.overloadCap}`);
   strainMeter.max = human.overloadCap;
   strainMeter.value = human.load;
   strainMeter.classList.toggle('danger', human.load / human.overloadCap >= .75);
@@ -570,20 +576,22 @@ function renderRecon(bot, level) {
   const rankList = values => Object.entries(values).filter(([, rank]) => rank).map(([id, rank]) => `${id} · Rank ${rank}`);
   const addTelemetry = (title, items, empty = 'None') => addPages(pages, title, items.length ? items : [empty]);
   addTelemetry('Bot purchases', [...bot.purchaseLog].reverse().map(entry => entry.label), 'The bot has not purchased yet.');
-  if (level >= 2) addTelemetry('Tier I', [...rankList(bot.tower), ...rankList(bot.mutations)]);
-  if (level >= 3) addTelemetry('Tier II', Object.values(bot.tier2).flatMap(rankList));
-  if (level >= 4) {
+  if (level >= 2) {
+    addTelemetry('Tier I', [...rankList(bot.tower), ...rankList(bot.mutations)]);
+    addTelemetry('Tier II', Object.values(bot.tier2).flatMap(rankList));
+  }
+  if (level >= fullRecon) {
     const composition = new Map();
     for (const creep of bot.creeps) composition.set(creep.form, (composition.get(creep.form) ?? 0) + 1);
     addTelemetry('Live composition', [...composition].map(([form, count]) => `${form} ×${count}`), 'No active Kethra');
     addTelemetry('Cooldown telemetry', [...Object.entries(bot.activeCooldowns), ...Object.entries(bot.ultimateCooldowns)]
       .map(([id, seconds]) => `${id} · ${Math.ceil(seconds)}s`));
   }
-  if (level >= TIER2_MAX_LEVEL) addTelemetry('Ultimates', Object.values(bot.tier3).flatMap(choices =>
+  if (level >= fullRecon) addTelemetry('Ultimates', Object.values(bot.tier3).flatMap(choices =>
     Object.keys(choices).filter(id => choices[id]).map(id => ultimateLabels[id])));
   reconPages = pages;
   setText(reconTitle, `Spectral Relay · Rank ${level}`);
-  setText(reconStrain, `Bot core strain ${bot.load} / ${bot.overloadCap}`);
+  setText(reconStrain, `Bot core strain ${strainValue(bot.load)} / ${bot.overloadCap}`);
   showReconPage(Math.min(reconPage, pages.length - 1));
 }
 
@@ -599,7 +607,7 @@ let nextIdleFrame = 0;
 
 function drawBattlefield(snapshot) {
   context.clearRect(0, 0, canvas.width, canvas.height);
-  const human = snapshot.players.human, bot = snapshot.players.bot, reconLevel = human.tier2.rewardFloor.recon, opponentView = mapView === 'bot', viewedPlayer = opponentView ? bot : human, viewedSide = opponentView ? 'bot' : 'human', visible = !opponentView || reconLevel >= TIER2_MAX_LEVEL;
+  const human = snapshot.players.human, bot = snapshot.players.bot, reconLevel = human.tier2.rewardFloor.recon, opponentView = mapView === 'bot', viewedPlayer = opponentView ? bot : human, viewedSide = opponentView ? 'bot' : 'human', visible = !opponentView || reconLevel >= fullRecon;
   arenaWrap.toggleAttribute('data-fogged', opponentView && !visible);
   drawSide(viewedPlayer, viewedSide, opponentView ? '#c99ce4' : '#e8bb79', visible); if (opponentView && !visible) drawFogOverlay(reconLevel, bot); if (visible) drawCritFloats(snapshot);
   drawAim();
@@ -613,12 +621,15 @@ function render(snapshot) {
   const { human, bot } = snapshot.players;
   const reconLevel = human.tier2.rewardFloor.recon;
   setText(document.querySelector('#clock'), `${String(Math.floor(snapshot.time / 60)).padStart(2, '0')}:${String(Math.floor(snapshot.time % 60)).padStart(2, '0')}`);
-  setText(document.querySelector('#bot-overload'), `${bot.load} / ${bot.overloadCap}`);
-  for (const [id, player] of Object.entries({ human, bot })) { const earned = document.querySelector(`#${id}-earned`), interest = document.querySelector(`#${id}-interest`), avarice = document.querySelector(`#${id}-avarice`), next = document.querySelector(`#${id}-interest-next`); if (earned) earned.textContent = String(player.earnedEnergy); if (interest) interest.textContent = String(player.interestEnergy); if (avarice) avarice.textContent = String(player.avariceEnergy); if (next) next.textContent = `${player.nextInterestIn.toFixed(1)} s · +${Math.floor(player.nextInterestEstimate)}`; }
+  setText(document.querySelector('#bot-overload'), `${strainValue(bot.load)} / ${bot.overloadCap}`);
+  setText(document.querySelector('#human-earned'), String(human.earnedEnergy));
+  setText(document.querySelector('#human-interest'), String(human.interestEnergy));
+  setText(document.querySelector('#human-upgrade-points'), String(human.upgradePoints));
+  setText(document.querySelector('#human-interest-next'), human.nextInterestIn.toFixed(1) + ' s · +' + Math.floor(human.nextInterestEstimate));
   document.querySelector('#human-interest-rate').textContent = `${(human.interestRate * 100).toFixed(2)}% / 6s`;
   document.querySelector('#combat-damage').textContent = human.combat.damage.join('–'); document.querySelector('#combat-speed').textContent = `${human.combat.attackRate.toFixed(2)} / s`; document.querySelector('#combat-crit').textContent = `${(human.combat.criticalChance * 100).toFixed(1)}%`; document.querySelector('#combat-multiplier').textContent = typeof human.combat.criticalMultiplier === 'number' ? `${human.combat.criticalMultiplier}×` : human.combat.criticalMultiplier;
   document.querySelectorAll('[data-bot-strain]').forEach(element => { element.hidden = reconLevel < 1; });
-  document.querySelectorAll('[data-bot-economy]').forEach(element => { element.hidden = reconLevel < TIER2_MAX_LEVEL; });
+  document.querySelectorAll('[data-bot-economy]').forEach(element => { element.hidden = reconLevel < fullRecon; });
   setText(portraitMap, opponentView ? 'Your fortress' : 'Opponent');
   if (reconLevel && overview.open && !recon.hidden) renderRecon(bot, reconLevel);
   renderFieldControls(snapshot);

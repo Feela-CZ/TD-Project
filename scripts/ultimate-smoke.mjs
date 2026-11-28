@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, TIER2_MAX_LEVEL } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
 
 const active = new Set(['signalCorruption','nullifyingPurge','orbitalBreach','conjunctionSpheres']);
 const results = [];
@@ -8,8 +8,9 @@ for (const [root, ultimates] of Object.entries(TIER3_FAMILIES)) {
     const parent = TIER2_FAMILIES[root][index].id;
     const match = new LiveMatch(20260831 + results.length, { botEnabled:true });
     match.players.human.energy = 20_000;
+    match.players.human.upgradePoints = 20;
     match.buy(root === 'armor' || root === 'speed' || root === 'maxHp' ? 'mutation' : 'tower', root);
-    for (let rank=1; rank<=TIER2_MAX_LEVEL; rank+=1) match.buyTier2(root,parent);
+    for (let rank=1; rank<=upgradeMaxRank(root, 2); rank+=1) match.buyTier2(root,parent);
     match.buyTier3(root,ultimate.id);
     const before = match.snapshot().players.human;
     assert.equal(before.tier3[root][ultimate.id], 1, `${ultimate.id} did not unlock`);

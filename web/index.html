@@ -18,7 +18,7 @@
         <section class="game-stage" aria-label="Fortress and controls">
           <nav class="game-toolbar" aria-label="Game controls">
             <button id="start" type="button" class="primary">Start match</button>
-            <button type="button" data-open aria-controls="upgrade-panel">Upgrades</button>
+            <button type="button" data-open aria-controls="upgrade-panel">Upgrades <span class="point-badge" data-upgrade-points hidden></span></button>
             <button type="button" data-rival>Opponent</button>
             <button type="button" data-stats data-open-dialog="match-overview" aria-haspopup="dialog">Stats</button>
           </nav>
@@ -46,7 +46,7 @@
           <section id="upgrade-panel" class="upgrade-panel">
             <header class="upgrade-heading">
               <h2 id="upgrade-title" data-upgrade-heading tabindex="-1">Upgrades</h2>
-              <span class="panel-flux" data-panel-flux></span>
+              <div class="upgrade-balance"><span class="panel-flux" data-panel-flux></span><progress data-point-progress value="0" aria-label="Progress toward the next upgrade point" hidden></progress></div>
               <button type="button" class="upgrade-mobile" data-close-upgrade aria-label="Close upgrades">Close</button>
             </header>
             <section class="upgrade-detail" id="upgrade-detail" aria-label="Selected upgrade" hidden>
@@ -106,7 +106,7 @@
               <select id="bot-profile">
                 <option value="balanced" selected>Balanced</option>
                 <option value="aggressive">Aggressive</option>
-                <option value="economy">Economy</option>
+                <option value="economy">Fortified</option>
                 <option value="mutation">Mutation-heavy</option>
               </select>
             </label>
@@ -125,7 +125,7 @@
             <button type="button" data-view="recon" aria-pressed="false" hidden>Recon</button>
           </nav>
           <section data-screen="combat"><section class="panel combat" aria-label="Cannon stats"><dl class="metric-grid"><div><dt>Damage per shot</dt><dd id="combat-damage">24–30</dd></div><div><dt>Shots per second</dt><dd id="combat-speed">1.00 / s</dd></div><div><dt>Critical chance</dt><dd id="combat-crit">0.0%</dd></div><div><dt>Critical damage</dt><dd id="combat-multiplier">2×</dd></div></dl></section></section>
-          <section data-screen="income" hidden><section class="panel economy" aria-label="Flux income"><dl class="metric-grid"><div><dt>Flux earned</dt><dd id="human-earned">0</dd></div><div><dt>Interest earned</dt><dd id="human-interest">0</dd></div><div><dt>Bonus from Avarice</dt><dd id="human-avarice">0</dd></div><div><dt>Interest rate</dt><dd id="human-interest-rate">0.25% / 6s</dd></div><div><dt>Next payout</dt><dd id="human-interest-next">6.0 s</dd></div></dl></section></section>
+          <section data-screen="income" hidden><section class="panel economy" aria-label="Flux income"><dl class="metric-grid"><div><dt>Flux earned</dt><dd id="human-earned">0</dd></div><div><dt>Interest earned</dt><dd id="human-interest">0</dd></div><div><dt>Upgrade points</dt><dd id="human-upgrade-points">0</dd></div><div><dt>Interest rate</dt><dd id="human-interest-rate">0.25% / 6s</dd></div><div><dt>Next payout</dt><dd id="human-interest-next">6.0 s</dd></div></dl></section></section>
           <div data-screen="match" hidden>
             <section class="panel" aria-label="Match details"><dl class="metric-grid"><div><dt>Time played</dt><dd id="clock">00:00</dd></div><div data-bot-strain hidden><dt>Opponent strain</dt><dd id="bot-overload">—</dd></div></dl></section>
             <section id="map-nav" class="map-nav" aria-label="Map settings"><button id="portrait-map" type="button">Opponent</button><div class="settings"><label><input id="swipe-map" type="checkbox" checked> Swipe to switch sector</label></div></section>

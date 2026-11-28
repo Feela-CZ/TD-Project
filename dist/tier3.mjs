@@ -33,9 +33,9 @@ export const TIER3_FAMILIES = Object.freeze({
     { id: 'aberrantGenesis', label: 'Aberrant Genesis', kind: 'passive', detail: 'Ten Kethra may fuse into one Kethra Abomination.' }
   ]),
   interest: Object.freeze([
-    { id: 'avariceEngine', label: 'Avarice Engine', kind: 'passive', detail: 'Free Ultimate: ordinary interest powers a bonus payout. It ramps from Wave 20 to full effect at Wave 40; at full power, every 20 Flux earned through ordinary interest adds 1 bonus Flux per tick, capped by the current wave.' },
-    { id: 'bioforgeProgram', label: 'Bioforge Program', kind: 'purchase', detail: 'Buy one-use contracts for the next own Incursion.' },
-    { id: 'capitalPunishment', label: 'Capital Punishment', kind: 'passive', detail: 'Every 100 permanently invested Flux gives +1% direct damage.' }
+    { id: 'avariceEngine', label: 'Reserve Engine', kind: 'passive', detail: 'Echo Reserve reduces first-lap strain by 15% and later-lap strain by 30%.' },
+    { id: 'bioforgeProgram', label: 'Bioforge Program', kind: 'purchase', detail: 'Spend points on one-use contracts for the next own Incursion.' },
+    { id: 'capitalPunishment', label: 'Reclamation Matrix', kind: 'passive', detail: 'Doubles the strain capacity bonus from Excess Reclamation and extends it to 12 s.' }
   ]),
   rewardFloor: Object.freeze([
     { id: 'redlineProtocol', label: 'Redline Protocol', kind: 'passive', detail: 'Each Core Strain above 80 grants +1% direct damage.' },

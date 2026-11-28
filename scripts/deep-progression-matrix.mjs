@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LiveMatch, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_FAMILIES, TIER3_FAMILIES } from '../dist/live.mjs';
+import { LiveMatch, upgradeMaxRank, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_FAMILIES, TIER3_FAMILIES } from '../dist/live.mjs';
 
 const runs = integerArgument('--runs=', 6);
 const output = resolve(process.cwd(), argument('--output=') ?? 'results/deep-progression-matrix');
@@ -11,10 +11,10 @@ const seeds = Array.from({ length: runs }, (_, index) => 20260829 + index * 1047
 const roots = ['damage', 'attackSpeed', 'crit'];
 const overlays = Object.freeze({
   combatOnly: { label: 'Combat only', before: [], after: [] },
-  reservesLate: { label: 'Late Reserves / Avarice', stagedReserves:true },
-  reservesEarly: { label: 'Opening Reserves / Avarice', openingReserves:true },
-  reservesMid: { label: 'Midgame Reserves / Avarice', midReserves:true },
-  reservesHybrid: { label: 'Hybrid Reserves / Avarice', hybridReserves:true },
+  reservesLate: { label: 'Late Reserves / Reserve Engine', stagedReserves:true },
+  reservesEarly: { label: 'Opening Reserves / Reserve Engine', openingReserves:true },
+  reservesMid: { label: 'Midgame Reserves / Reserve Engine', midReserves:true },
+  reservesHybrid: { label: 'Hybrid Reserves / Reserve Engine', hybridReserves:true },
   rushUltimate: { label: 'Ultimate rush', rushUltimate:true },
   allUltimatesCombat: { label: 'Three-Ultimate combat', allUltimates:'combat' },
   allUltimatesEconomy: { label: 'Three-Ultimate economy', allUltimates:'economy' }
@@ -52,8 +52,8 @@ function enumerate() {
   return entries;
 }
 function pairs(values) { const result = []; for (let left = 0; left < values.length; left += 1) for (let right = left + 1; right < values.length; right += 1) result.push([values[left], values[right]]); return result; }
-function rootRanks(node, first, last, branch = 'tower') { return Array.from({ length: last - first + 1 }, (_, index) => ['root', branch, node, first + index]); }
-function tierRanks(root, choice, first, last) { return Array.from({ length: last - first + 1 }, (_, index) => ['tier2', root, choice, first + index]); }
+function rootRanks(node, first, last, branch = 'tower') { return Array.from({ length: Math.min(last, upgradeMaxRank(node, 1)) - first + 1 }, (_, index) => ['root', branch, node, first + index]); }
+function tierRanks(root, choice, first, last) { return Array.from({ length: Math.min(last, upgradeMaxRank(root, 2)) - first + 1 }, (_, index) => ['tier2', root, choice, first + index]); }
 function planFor(selectedRoots, choices, ultimateRoot, ultimate, overlay) {
   const plan = [];
   for (const root of selectedRoots) plan.push(...rootRanks(root, 1, 1));
@@ -103,13 +103,13 @@ function play(seed, plan) {
     match.step(.1);
   }
   const snapshot = match.snapshot(), player = snapshot.players.human;
-  return { result: snapshot.result ?? 'timeout', wave: snapshot.wave, time: snapshot.time, kills: player.killed, flux: player.energy, earned: player.earnedEnergy, interest: player.interestEnergy, avarice: player.avariceEnergy, strain: player.load, purchases: player.purchaseLog.length, tier1Ranks: player.tier1Purchases, tier2Ranks: player.tier2Purchases, ultimates, nextPurchase: plan[cursor] ?? null, tiers: { tower: player.tower, tier2: player.tier2, tier3: player.tier3 }, completionAt, fullPlan: cursor === plan.length };
+  return { result: snapshot.result ?? 'timeout', wave: snapshot.wave, time: snapshot.time, kills: player.killed, flux: player.energy, earned: player.earnedEnergy, interest: player.interestEnergy, points: player.upgradePoints, strain: player.load, purchases: player.purchaseLog.length, tier1Ranks: player.tier1Purchases, tier2Ranks: player.tier2Purchases, ultimates, nextPurchase: plan[cursor] ?? null, tiers: { tower: player.tower, tier2: player.tier2, tier3: player.tier3 }, completionAt, fullPlan: cursor === plan.length };
 }
 function apply(match, intent) { const [kind, a, b] = intent; if (kind === 'root') match.buy(a, b); else if (kind === 'tier2') match.buyTier2(a, b); else match.buyTier3(a, b); }
 function level(match, intent) { const player = match.players.human; const [kind, a, b] = intent; return kind === 'root' ? (a === 'tower' ? player.tower : player.mutations)[b] : kind === 'tier2' ? player.tier2[a][b] : player.tier3[a][b]; }
 function mean(values) { return values.reduce((sum, value) => sum + value, 0) / values.length; }
 function percentile(values, proportion) { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor((sorted.length - 1) * proportion)]; }
-function summarize(samples) { const waves = samples.map((sample) => sample.wave), complete = samples.filter((sample) => sample.completionAt !== null), finalUltimates = samples.filter((sample) => sample.ultimates.length > 0); return { meanWave: mean(waves), p10Wave: percentile(waves, .1), medianWave: percentile(waves, .5), p90Wave: percentile(waves, .9), minWave: Math.min(...waves), maxWave: Math.max(...waves), victoryRate: samples.filter((sample) => sample.result.startsWith('victory')).length / samples.length, meanFlux: mean(samples.map((sample) => sample.flux)), meanEarned: mean(samples.map((sample) => sample.earned)), meanInterest: mean(samples.map((sample) => sample.interest)), meanAvarice: mean(samples.map((sample) => sample.avarice)), meanPurchases: mean(samples.map((sample) => sample.purchases)), fullPlanRate: complete.length / samples.length, meanUltimateCount: mean(samples.map((sample) => sample.ultimates.length)), meanFinalUltimateWave: finalUltimates.length ? mean(finalUltimates.map((sample) => sample.ultimates.at(-1).at / 45 + 1)) : null, meanCompletionWave: complete.length ? mean(complete.map((sample) => sample.completionAt / 45 + 1)) : null }; }
+function summarize(samples) { const waves = samples.map((sample) => sample.wave), complete = samples.filter((sample) => sample.completionAt !== null), finalUltimates = samples.filter((sample) => sample.ultimates.length > 0); return { meanWave: mean(waves), p10Wave: percentile(waves, .1), medianWave: percentile(waves, .5), p90Wave: percentile(waves, .9), minWave: Math.min(...waves), maxWave: Math.max(...waves), victoryRate: samples.filter((sample) => sample.result.startsWith('victory')).length / samples.length, meanFlux: mean(samples.map((sample) => sample.flux)), meanEarned: mean(samples.map((sample) => sample.earned)), meanInterest: mean(samples.map((sample) => sample.interest)), meanPoints: mean(samples.map((sample) => sample.points)), meanPurchases: mean(samples.map((sample) => sample.purchases)), fullPlanRate: complete.length / samples.length, meanUltimateCount: mean(samples.map((sample) => sample.ultimates.length)), meanFinalUltimateWave: finalUltimates.length ? mean(finalUltimates.map((sample) => sample.ultimates.at(-1).at / 45 + 1)) : null, meanCompletionWave: complete.length ? mean(complete.map((sample) => sample.completionAt / 45 + 1)) : null }; }
 function overview(rows) { const waves = rows.map((row) => row.meanWave); return { meanWave: mean(waves), p10: percentile(waves, .1), median: percentile(waves, .5), p90: percentile(waves, .9), min: Math.min(...waves), max: Math.max(...waves), reaches45: rows.filter((row) => row.meanWave >= 45).length, reaches50: rows.filter((row) => row.meanWave >= 50).length, under30: rows.filter((row) => row.meanWave < 30).length, fullPlan: rows.filter((row) => row.fullPlanRate === 1).length }; }
 function markdown(value) {
   const o = value.overview, lines = ['# Deep Solo Progression Matrix', '', `**${value.candidates} builds × ${value.runs} seeds**. ${value.model}`, '', `Mean-wave range: **W${o.min.toFixed(1)}–W${o.max.toFixed(1)}**; P10 / median / P90: **W${o.p10.toFixed(1)} / W${o.median.toFixed(1)} / W${o.p90.toFixed(1)}**. ${o.reaches45} builds reach W45 on average; ${o.reaches50} reach W50; ${o.under30} fall below W30.`, '', '| Rank | Offense route | Utility | Mean W | Ultimates | Last Ultimate | P10–P90 | Win rate | End Flux | Interest | Plan complete |', '| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |'];

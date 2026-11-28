@@ -1,8 +1,8 @@
-import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, controlNexusRewardFloor } from '../dist/live.mjs';
-import { upgradeAvailability } from './upgrade-state.mjs';
+import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, UPGRADE_POINT_THRESHOLD, upgradeMaxRank } from '../dist/live.mjs';
+import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
-const makeBasic = ([id, label]) => ({ id, label, tier: 1, max: TIER1_MAX_LEVEL });
+const makeBasic = ([id, label]) => ({ id, label, tier: 1, max: upgradeMaxRank(id, 1) });
 const HOLD_DELAY = 550;
 const HOLD_TOLERANCE = 10;
 const SWIPE_THRESHOLD = 44;
@@ -22,6 +22,8 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const heading = panel.querySelector('[data-upgrade-heading]');
   const balance = panel.querySelector('[data-panel-flux]');
+  const progress = panel.querySelector('[data-point-progress]');
+  progress.max = UPGRADE_POINT_THRESHOLD;
   const detail = panel.querySelector('.upgrade-detail');
   const name = detail.querySelector('[data-upgrade-name]');
   const kind = detail.querySelector('[data-upgrade-kind]');
@@ -77,8 +79,8 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     });
   }
 
-  function priceLabel(price) {
-    return price === 0 ? 'Free' : price === null ? '—' : `${price} Flux`;
+  function priceLabel({ price, currency }) {
+    return currency === 'point' ? pointLabel(price) : price + ' Flux';
   }
 
   function buildNodes(container, offers) {
@@ -126,7 +128,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     edges = new Map();
     const rootColumn = basics.findIndex(offer => offer.id === root);
     tree.dataset.rootColumn = rootColumn;
-    paths = TIER2_FAMILIES[root].map(offer => ({ ...offer, tier: 2, max: TIER2_MAX_LEVEL }));
+    paths = TIER2_FAMILIES[root].map(offer => ({ ...offer, tier: 2, max: upgradeMaxRank(root, 2) }));
     finalUpgrades = TIER3_FAMILIES[root].map((offer, index) => ({ ...offer, tier: 3, max: 1, choice: paths[index].id }));
     buildNodes(specializations, paths);
     buildNodes(ultimates, finalUpgrades);
@@ -136,22 +138,21 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   }
 
   function updateDetail(offer, level, availability) {
-    const { locked, missingFlux, price, reason } = availability;
-    const label = priceLabel(price);
-    text(cost, level === offer.max ? '' : locked ? reason : missingFlux ? `${label} · ${reason}` : label);
+    const { locked, missing, currency, reason } = availability;
+    const label = priceLabel(availability);
+    text(cost, level === offer.max ? '' : locked ? reason : missing ? (currency === 'point' ? reason : `${label} · ${reason}`) : label);
     cost.toggleAttribute('data-buyable', !reason);
-    if (offer.id === 'rewardFloor') {
-      const floor = controlNexusRewardFloor(level);
-      const next = level === offer.max ? '' : ` → ${controlNexusRewardFloor(level + 1)}`;
-      text(effect, `Minimum kill reward ${floor}${next} Flux`);
-    }
   }
 
   function refresh(nextSnapshot, active) {
     snapshot = nextSnapshot;
     running = active;
     buildTree();
-    text(balance, `${Math.floor(player().energy)} Flux`);
+    const p = player();
+    text(balance, groupIndex === 0 ? Math.floor(p.energy) + ' Flux' : pointLabel(p.upgradePoints));
+    progress.hidden = groupIndex === 0;
+    if (!progress.hidden) progress.value = Math.min(UPGRADE_POINT_THRESHOLD, p.upgradeProgress);
+
     const destination = nodes.get(selected)?.offer;
     const root = destination ? currentRoot() : null;
     const specialization = destination?.tier === 3 ? destination.choice : null;
@@ -168,10 +169,10 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
       button.toggleAttribute('data-tree-root', offer.tier === 1 && id === currentRoot());
       button.toggleAttribute('data-owned', level > 0);
       button.toggleAttribute('data-locked', !level && state.locked);
-      button.toggleAttribute('data-unaffordable', state.missingFlux > 0);
+      button.toggleAttribute('data-unaffordable', state.missing > 0);
       button.toggleAttribute('data-ready', isSelected && running && !state.reason);
       const label = level === offer.max ? (offer.tier === 3 ? 'Unlocked' : 'Max rank')
-        : level ? `${level} / ${offer.max}` : state.locked ? 'Locked' : priceLabel(state.price);
+        : level ? `${level} / ${offer.max}` : state.locked ? 'Locked' : priceLabel(state);
       text(status, label);
       edges.get(id)?.toggleAttribute('data-owned', level > 0);
       edges.get(id)?.toggleAttribute('data-path', onPath);
@@ -290,7 +291,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     cancelHold();
     const active = offer.id === 'overdrive' || offer.kind === 'active';
     const requirement = offer.tier === 2 ? `${nodes.get(currentRoot()).offer.label} at rank 1`
-      : offer.tier === 3 ? `${nodes.get(offer.choice).offer.label} at rank ${TIER2_MAX_LEVEL}` : '';
+      : offer.tier === 3 ? `${nodes.get(offer.choice).offer.label} at rank ${upgradeMaxRank(currentRoot(), 2)}` : '';
     text(descriptionTier, TIER_LABELS[offer.tier - 1] + (active ? ' · Active' : ''));
     text(descriptionTitle, offer.label);
     text(descriptionLead, UPGRADE_EFFECTS[offer.id]);
@@ -364,7 +365,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     const previous = rank(offer);
     const state = availability(offer, previous);
     if (state.reason) return;
-    const price = priceLabel(state.price);
+    const price = priceLabel(state);
     const error = purchase(offer.tier, currentRoot(), offer.id);
     const level = rank(offer);
     if (level === previous) {

@@ -1,7 +1,13 @@
-import { UPGRADE_GROUPS, TIER2_MAX_LEVEL, ULTIMATE_COST } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, ULTIMATE_COST, upgradeCurrency, upgradeMaxRank } from '../dist/live.mjs';
 
-export function upgradeCost(player, tier, id) {
-  return tier === 1 ? player.nextTier1Cost : tier === 2 ? player.nextTier2Cost : id === 'avariceEngine' ? 0 : ULTIMATE_COST;
+export function upgradeCost(player, tier, root) {
+  const currency = upgradeCurrency(root);
+  const price = currency === 'point' ? 1 : tier === 1 ? player.nextTier1Cost : tier === 2 ? player.nextTier2Cost : ULTIMATE_COST;
+  return { currency, price };
+}
+
+export function pointLabel(count) {
+  return count + (count === 1 ? ' point' : ' points');
 }
 
 function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
@@ -13,7 +19,8 @@ function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
     if (!item.level && Object.values(p.tier2[root]).filter(Boolean).length>=2) return 'You can unlock two specializations per basic upgrade.';
   }
   if (tier===3) {
-    if(p.tier2[root][choice]<TIER2_MAX_LEVEL) return `Reach rank ${TIER2_MAX_LEVEL} in this specialization first.`;
+    const required = upgradeMaxRank(root, 2);
+    if (p.tier2[root][choice] < required) return `Reach rank ${required} in this specialization first.`;
     if(group.nodes.some(([id])=>Object.values(p.tier3[id]).some(Boolean))) return 'You can unlock one Ultimate per category.';
   }
   if(state.result) return 'Match finished';
@@ -23,11 +30,13 @@ function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
 
 export function upgradeAvailability(state, offer) {
   const player = state.players.human;
-  const price = upgradeCost(player, offer.tier, offer.item.id);
-  const lock = upgradeLock(state, offer) || (price === null ? 'No upgrades available' : '');
-  const missingFlux = lock ? 0 : Math.max(0, Math.ceil(price - player.energy));
-  const reason = lock || (missingFlux > 0 ? `Need ${missingFlux} more Flux.` : '');
-  return { price, locked: Boolean(lock), missingFlux, reason };
+  const { price, currency } = upgradeCost(player, offer.tier, offer.root);
+  const lock = upgradeLock(state, offer);
+  const balance = currency === 'point' ? player.upgradePoints : player.energy;
+  const missing = lock ? 0 : Math.max(0, Math.ceil(price - balance));
+  const amount = currency === 'point' ? pointLabel(missing) : missing + ' Flux';
+  const reason = lock || (missing ? 'Need ' + amount + '.' : '');
+  return { price, currency, missing, locked: Boolean(lock), reason };
 }
 
 export function upgradeBlock(state, offer) {

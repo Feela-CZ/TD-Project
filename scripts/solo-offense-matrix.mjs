@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
 
 const runs = positive(arg('--runs='), 2);
 const output = resolve(process.cwd(), arg('--output=') ?? 'results/solo-offense-matrix');
@@ -9,12 +9,12 @@ const seeds = Array.from({ length: runs }, (_, index) => 20260828 + index * 7919
 const roots = ['damage', 'attackSpeed', 'crit'];
 const OVERLAYS = Object.freeze({
   none: { label: 'No Utility overlay', early: [], mid: [], late: [] },
-  reservesCapital: { label: 'Reserves + Capital Punishment', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','battery',2],['tier2','interest','recovery',2]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','capitalPunishment',1]] },
-  reservesBattery: { label: 'Reserves + Flux Battery', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','echo',2],['tier2','interest','battery',2]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','avariceEngine',1]] },
-  reserveSeed: { label: 'Reserves seed opening', early: [['root','tower','interest',1],['tier2','interest','echo',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
-  reserveVolley: { label: 'Reserves volley opening', early: [['root','tower','interest',1],['tier2','interest','echo',2],['tier2','interest','battery',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
-  reserveDeep: { label: 'Reserves seed then deep investment', early: [['root','tower','interest',1],['tier2','interest','echo',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [['root','tower','interest',3]] },
-  reserveMid: { label: 'Reserves after first combat specializations', early: [], mid: [['root','tower','interest',1],['tier2','interest','echo',2],['ultimate','interest','avariceEngine',1]], late: [] },
+  reservesCapital: { label: 'Reserves + Reclamation Matrix', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','battery',2],['tier2','interest','recovery',3]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','capitalPunishment',1]] },
+  reservesBattery: { label: 'Reserves + Strain Battery', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','echo',3],['tier2','interest','battery',2]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','avariceEngine',1]] },
+  reserveSeed: { label: 'Reserves seed opening', early: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
+  reserveVolley: { label: 'Reserves volley opening', early: [['root','tower','interest',1],['tier2','interest','echo',3],['tier2','interest','battery',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
+  reserveDeep: { label: 'Reserves seed then deep investment', early: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [['root','tower','interest',3]] },
+  reserveMid: { label: 'Reserves after first combat specializations', early: [], mid: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], late: [] },
   orbitalBreach: { label: 'Surge Core + Orbital Breach', early: [['root','tower','rewardFloor',1],['root','tower','overdrive',1],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','overdrive','orbitalBreach',1]] },
   conjunction: { label: 'Surge Core + Conjunction', early: [['root','tower','rewardFloor',1],['root','tower','overdrive',1],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','overdrive','conjunctionSpheres',1]] }
 });
@@ -62,7 +62,9 @@ function planFor(selectedRoots, specializations, ultimateRoot, ultimate) {
   for (const root of selectedRoots) plan.push(['tier2', root, specializations[root][1], 2]);
   for (const root of selectedRoots) plan.push(['root', 'tower', root, 3]);
   plan.push(...overlay.late);
-  plan.push(['ultimate', ultimateRoot, ultimate, 1]);
+  const ultimateIndex = TIER3_FAMILIES[ultimateRoot].findIndex(entry => entry.id === ultimate);
+  const specialization = TIER2_FAMILIES[ultimateRoot][ultimateIndex].id;
+  plan.push(['tier2', ultimateRoot, specialization, upgradeMaxRank(ultimateRoot, 2)], ['ultimate', ultimateRoot, ultimate, 1]);
   return plan;
 }
 function play(seed, plan) {
@@ -77,11 +79,11 @@ function play(seed, plan) {
     match.step(.1);
   }
   const snapshot = match.snapshot(); const player = snapshot.players.human;
-  return { result: snapshot.result ?? 'timeout', wave: snapshot.wave, kills: player.killed, flux: player.energy, earned: player.earnedEnergy, interest: player.interestEnergy, avarice: player.avariceEnergy, completedAt, complete: cursor === plan.length };
+  return { result: snapshot.result ?? 'timeout', wave: snapshot.wave, kills: player.killed, flux: player.energy, earned: player.earnedEnergy, interest: player.interestEnergy, points: player.upgradePoints, completedAt, complete: cursor === plan.length };
 }
 function apply(match, intent) { const [kind, a, b] = intent; if (kind === 'root') match.buy(a, b); else if (kind === 'tier2') match.buyTier2(a, b); else match.buyTier3(a, b); }
 function level(player, intent) { const [kind, a, b] = intent; return kind === 'root' ? player.tower[b] : kind === 'tier2' ? player.tier2[a][b] : player.tier3[a][b]; }
-function summarize(samples) { const complete = samples.filter((sample) => sample.completedAt !== null); return { meanWave: mean(samples, 'wave'), minWave: Math.min(...samples.map((sample) => sample.wave)), maxWave: Math.max(...samples.map((sample) => sample.wave)), meanFlux: mean(samples, 'flux'), meanInterest: mean(samples, 'interest'), meanAvarice: mean(samples, 'avarice'), completeRate: complete.length / samples.length, meanCompletionWave: complete.length ? mean(complete, 'completedAt') / 45 + 1 : null }; }
+function summarize(samples) { const complete = samples.filter((sample) => sample.completedAt !== null); return { meanWave: mean(samples, 'wave'), minWave: Math.min(...samples.map((sample) => sample.wave)), maxWave: Math.max(...samples.map((sample) => sample.wave)), meanFlux: mean(samples, 'flux'), meanInterest: mean(samples, 'interest'), meanPoints: mean(samples, 'points'), completeRate: complete.length / samples.length, meanCompletionWave: complete.length ? mean(complete, 'completedAt') / 45 + 1 : null }; }
 function overview(rows) { const waves = rows.map((row) => row.meanWave).sort((a, b) => a - b); return { combinations: rows.length, meanWave: mean(rows, 'meanWave'), minWave: waves[0], p10: quantile(waves, .1), median: quantile(waves, .5), p90: quantile(waves, .9), maxWave: waves.at(-1), atLeast45: rows.filter((row) => row.meanWave >= 45).length, atLeast50: rows.filter((row) => row.meanWave >= 50).length, below30: rows.filter((row) => row.meanWave < 30).length }; }
 function mean(rows, key) { return rows.length ? rows.reduce((sum, row) => sum + row[key], 0) / rows.length : 0; }
 function quantile(values, percentile) { return values[Math.min(values.length - 1, Math.floor((values.length - 1) * percentile))]; }

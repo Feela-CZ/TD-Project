@@ -1,6 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, visualLaneForCreep } from './live.mjs';
+import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, UPGRADE_POINT_THRESHOLD, upgradeMaxRank, visualLaneForCreep } from './live.mjs';
 import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.mjs';
 
 function advance(match, seconds) {
@@ -16,13 +16,17 @@ advance(defaultConfigured, 0.05);
 assert.deepEqual(first.snapshot(), second.snapshot(), 'same seed and inputs must reproduce the live match state');
 assert.deepEqual(first.snapshot(), defaultConfigured.snapshot(), 'omitted and empty test-only balance config must preserve identical alpha state');
 assert.equal(first.snapshot().players.human.creeps.length, 1, 'the live match must spawn the first paired creeps at t=0');
-assert.equal(first.snapshot().players.bot.mutations.maxHp, 1, 'the deterministic bot must make its approved first purchase');
-const aggressiveBot = new LiveMatch(77, { botProfile:'aggressive' });
-advance(aggressiveBot, 0.05);
-assert.equal(aggressiveBot.snapshot().players.bot.mutations.speed, 1, 'the aggressive bot profile must open with Kinesis pressure');
-const economyBot = new LiveMatch(77, { botProfile:'economy' });
-advance(economyBot, 0.05);
-assert.equal(economyBot.snapshot().players.bot.mutations.maxHp, 1, 'the economy bot profile must retain a survivable opening');
+assert.equal(first.snapshot().players.bot.tower.damage, 1, 'the bot spends starting Flux on Offense');
+assert.equal(first.snapshot().players.bot.mutations.maxHp, 0, 'starting Flux cannot buy Mutation');
+for (const [profile, group, root] of [['balanced', 'mutations', 'maxHp'], ['aggressive', 'mutations', 'speed'], ['economy', 'tower', 'rewardFloor']]) {
+  const match = new LiveMatch(77, { botProfile:profile });
+  match.players.bot.energy = 0;
+  match.players.bot.upgradePoints = 1;
+  advance(match, .05);
+  assert.equal(match.snapshot().players.bot[group][root], 1, 'the bot spends points independently of Flux');
+  assert.equal(match.players.bot.upgradePoints, 0);
+  assert.equal(match.players.bot.tower.damage, 0);
+}
 const secondHumanFoundation = new LiveMatch(77, { botEnabled:false });
 secondHumanFoundation.buyFor('bot', 'tower', 'damage');
 assert.equal(secondHumanFoundation.snapshot().players.bot.tower.damage, 1, 'the shared match core must accept an explicit second-player purchase');
@@ -49,7 +53,7 @@ first.players.human.tower.damage = 0; first.players.human.tower.attackSpeed = 0;
 first.players.human.mutations.armor = 1;
 first.players.human.tier2.damage.multishot = 1;
 first.players.human.tier3.damage.vectorReversal = 1;
-assert.deepEqual(first.snapshot().players.human.combat.damage, [27, 33], 'every permanent Tier-I, Tier-II, and Ultimate purchase in any family must add one Round damage');
+assert.deepEqual(first.snapshot().players.human.combat.damage, [26, 32], 'only Offense ranks contribute flat damage');
 first.players.human.mutations.armor = 0;
 first.players.human.tier2.damage.multishot = 0;
 first.players.human.tier3.damage.vectorReversal = 0;
@@ -109,42 +113,81 @@ for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2(
 ultimateTree.buyTier3('damage', 'cullingEdict');
 assert.equal(ultimateTree.snapshot().players.human.tier3.damage.cullingEdict, 0, 'one acquired Ultimate must lock all other Ultimates in its top-level branch');
 
-const echo = new LiveMatch(92);
-advance(echo, 0.05);
-echo.buy('tower', 'interest');
-echo.players.human.energy = 1000;
-echo.buy('tower', 'damage');
-echo.buy('tower', 'attackSpeed');
-echo.buyTier2('interest', 'echo');
-assert.equal(echo.players.human.echoBuffer.length, 1, 'Capital Echo must include its own unlocking purchase from the next tick');
+const pointMatch = new LiveMatch(92, { botEnabled:false });
+advance(pointMatch, .05);
+const pointPlayer = pointMatch.players.human;
+const initialOffensePrice = pointMatch.snapshot().players.human.nextTier1Cost;
+assert.equal(initialOffensePrice, 20);
+pointMatch.buy('mutation', 'armor');
+pointMatch.buy('tower', 'interest');
+assert.equal(pointPlayer.mutations.armor, 0);
+assert.equal(pointPlayer.tower.interest, 0);
+const pattern = structuredClone(pointPlayer.creeps[0]);
+pointPlayer.upgradeProgress = UPGRADE_POINT_THRESHOLD - 3;
+pointPlayer.creeps = [
+  { ...pattern, id:21, hp:0, weight:4, reward:4, completedLaps:2 },
+  { ...pattern, id:22, hp:0, weight:1, reward:1, boss:'carapace' },
+  { ...pattern, id:23, hp:0, weight:1, reward:0, noReward:true }
+];
+advance(pointMatch, .05);
+assert.equal(pointPlayer.upgradePoints, 1);
+assert.equal(pointPlayer.upgradeProgress, 2.5, 'fusion and boss rewards carry over; spawned extras give no points');
+const fluxBefore = pointPlayer.energy;
+pointMatch.buy('mutation', 'armor');
+assert.equal(pointPlayer.mutations.armor, 1);
+assert.equal(pointPlayer.upgradePoints, 0);
+assert.equal(pointPlayer.energy, fluxBefore);
+assert.equal(pointMatch.snapshot().players.human.nextTier1Cost, initialOffensePrice, 'points do not raise the Flux ladder');
+pointMatch.buy('tower', 'damage');
+assert.equal(pointPlayer.upgradePoints, 0);
+assert.equal(pointPlayer.energy, fluxBefore - initialOffensePrice);
+pointPlayer.upgradePoints = 8;
+pointMatch.buy('tower', 'interest');
+assert.equal(pointMatch.snapshot().players.human.overloadCap, 106);
+pointMatch.buyTier2('interest', 'echo');
+pointMatch.buyTier3('interest', 'avariceEngine');
+assert.equal(pointPlayer.tier3.interest.avariceEngine, 0, 'the Ultimate needs the full matching specialization');
+for (let rank = 1; rank < upgradeMaxRank('interest', 2); rank++) pointMatch.buyTier2('interest', 'echo');
+pointMatch.buyTier2('interest', 'echo');
+assert.equal(pointPlayer.tier2.interest.echo, 3);
+assert.equal(pointPlayer.upgradePoints, 4, 'invalid purchases leave the point balance intact');
+pointMatch.buyTier3('interest', 'avariceEngine');
+assert.equal(pointPlayer.tier3.interest.avariceEngine, 1);
+assert.equal(pointPlayer.upgradePoints, 3);
+pointPlayer.creeps = [{ ...pattern, weight:20 }, { ...pattern, id:22, weight:10, completedLaps:1 }];
+assert.equal(pointMatch.snapshot().players.human.load, 24, 'reserve effects apply to first and subsequent laps');
+pointMatch.buy('tower', 'rewardFloor');
+assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .32);
+pointMatch.buyTier2('rewardFloor', 'expandedField');
+assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .34) < 1e-8);
+pointMatch.restart();
+assert.equal(pointMatch.players.human.upgradePoints, 0);
+assert.equal(pointMatch.players.human.upgradeProgress, 0);
 
-const avarice = new LiveMatch(93, { botEnabled: false });
-advance(avarice, 0.05);
-avarice.buy('tower', 'interest');
-avarice.players.human.energy = 2000;
-for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) avarice.buyTier2('interest', 'echo');
-avarice.buyTier3('interest', 'avariceEngine');
-assert.equal(avarice.snapshot().players.human.tier3.interest.avariceEngine, 1, 'Avarice Engine must be a free Ultimate unlocked by Echo Reserve rank 5');
-avarice.players.human.interestEnergy = 150;
-avarice.players.human.energy = 1000;
-const avariceEarnedBeforeTick = avarice.players.human.earnedEnergy;
-avarice.time = 5.99;
-avarice.players.human.nextInterestAt = 6;
-avarice.step(0.05);
-const avariceState = avarice.snapshot().players.human;
-assert.equal(avariceState.avariceEnergy, 0, 'Avarice Engine must wait for the late-wave ramp');
-assert.ok(avariceState.interestEnergy > 150, 'Avarice Engine must resolve after the ordinary interest tick');
-assert.ok(avariceState.earnedEnergy > avariceEarnedBeforeTick, 'ordinary interest must still credit the player');
+const reclamation = new LiveMatch(543, { botEnabled:false });
+advance(reclamation, .05);
+const reservePlayer = reclamation.players.human;
+Object.assign(reservePlayer.tower, { damage:9, interest:1, rewardFloor:1 });
+reservePlayer.tier2.interest.recovery = 3;
+reservePlayer.tier2.rewardFloor.painTolerance = 1;
+Object.assign(reservePlayer.creeps[0], { hp:1, progress:.5, baseSpeed:0 });
+assert.equal(reclamation.snapshot().players.human.overloadCap, 113);
+advance(reclamation, .4);
+assert.equal(reclamation.snapshot().players.human.overloadCap, 119, 'overkill grants temporary capacity above the permanent bonuses');
+advance(reclamation, 8);
+assert.equal(reclamation.snapshot().players.human.overloadCap, 113, 'temporary capacity expires');
 
-avarice.players.human.interestEnergy = 10_000;
-avarice.time = RULES.waveSeconds * 39 + 1;
-avarice.players.human.nextInterestAt = avarice.time;
-const lateBefore = avarice.snapshot().players.human;
-avarice.step(0.05);
-const lateAfter = avarice.snapshot().players.human;
-assert.equal(lateAfter.avariceEnergy, 40, 'late Avarice must apply the cap for the current wave');
-assert.ok(lateAfter.interestEnergy > lateBefore.interestEnergy, 'the ordinary-interest ledger must remain separate');
-assert.ok(lateAfter.earnedEnergy >= lateBefore.earnedEnergy + 40, 'Avarice must be credited to earned Flux');
+const forge = new LiveMatch(544, { botEnabled:false });
+const forgePlayer = forge.players.human;
+forgePlayer.upgradePoints = 7;
+forge.buy('tower', 'interest');
+for (let rank = 0; rank < 3; rank++) forge.buyTier2('interest', 'battery');
+forge.buyTier3('interest', 'bioforgeProgram');
+forge.buyBioforgeContract('abomination');
+forge.buyBioforgeContract('abomination');
+assert.equal(forgePlayer.upgradePoints, 0, 'one Abomination contract costs two points exactly once');
+assert.equal(forgePlayer.energy, RULES.startingEnergy);
+assert.equal(forgePlayer.bioforgeContracts[1].abomination, true);
 
 const tempo = new LiveMatch(101);
 advance(tempo, 0.05);
@@ -262,12 +305,14 @@ const frozenTerminal = overloadDraw.snapshot(); overloadDraw.step(1); assert.dee
 
 const overdrive = new LiveMatch(8);
 advance(overdrive, 0.05);
+overdrive.players.human.upgradePoints = 1;
 overdrive.buy('tower', 'overdrive');
 overdrive.activateOverdrive();
 assert.ok(overdrive.snapshot().players.human.overdriveRemaining > 0, 'an unlocked Overdrive must activate');
 
 const multiProjectile = new LiveMatch(81);
 advance(multiProjectile, 0.05);
+multiProjectile.players.human.upgradePoints = 1;
 multiProjectile.buy('tower', 'overdrive');
 advance(multiProjectile, 20.9);
 multiProjectile.activateOverdrive();
@@ -297,7 +342,7 @@ function fourLateLapKills(rank) {
   advance(match, .05);
   return match.snapshot().players.human.earnedEnergy;
 }
-assert.deepEqual([7, 8, 9].map(fourLateLapKills), [18, 19, 20], 'fractional Nexus bonuses must carry through real kill payouts');
+assert.deepEqual([0, 1, 2, 3].map(fourLateLapKills), [8, 8, 8, 8], 'Nexus affects coverage independently of the Flux reward');
 
 const economy = new LiveMatch(10);
 advance(economy, 18.05);
@@ -347,8 +392,8 @@ assert.ok(projectile.snapshot().players.human.shots > 0, 'the live match must co
 // balance model, until it reaches the same clear terminal state the player sees.
 const fullMatch = new LiveMatch(20260825);
 advance(fullMatch, 0.05);
-fullMatch.buy('mutation', 'maxHp');
-fullMatch.buy('mutation', 'maxHp');
+fullMatch.buy('tower', 'damage');
+fullMatch.buy('tower', 'damage');
 advance(fullMatch, 12 * 60);
 const terminal = fullMatch.snapshot();
 assert.ok(terminal.result === 'defeat — your fortress reached Core Strain' || terminal.result === 'victory — the bot reached Core Strain', 'a deterministic full match must reach a clear victory or defeat outcome');

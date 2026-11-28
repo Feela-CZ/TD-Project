@@ -318,3 +318,8 @@ canvas { display: block; width: 100%; height: auto; touch-action: pan-y; }
   .right-panel { grid-column: 2; grid-row: 1; }
   .left-panel { grid-column: 1/-1; grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+
+.upgrade-balance { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.upgrade-balance progress { width: 100%; max-width: 76px; height: 4px; accent-color: #9edac6; }
+.point-badge { display: inline-grid; place-items: center; min-width: 1.15em; margin-inline-start: .1em; padding-inline: .2em; border-radius: 999px; color: #111d24; background: #9edac6; font-size: .78em; font-weight: 800; }
+.point-badge[hidden] { display: none; }

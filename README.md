@@ -7,8 +7,12 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - Matches against a bot with four selectable profiles.
 - 60-wave deterministic combat loop with delayed physical Rounds.
 - Three upgrade branches: **Offense**, **Mutation**, and **Utility**.
-- Nine Tier I ranks, five Tier II ranks, branch commitment, active abilities, Ultimates, Flux economy, interest, fog of war, Tempo Charge, Kethra variants, bosses, and visual combat feedback.
+- Offense costs Flux. Mutation and Utility share upgrade points earned from weighted Kethra kills.
+- Offense has nine Tier I and five Tier II ranks. Mutation and Utility have three ranks per Tier I or II upgrade. Tier III still requires the matching specialization.
+- Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
+
+A point is earned for every 36 points of weighted kills. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Points can be banked. Both sides follow these rules.
 
 This is an early playtest build. Balance, the bot, effects, and the UI are actively being iterated.
 
@@ -39,6 +43,8 @@ dependencies and stores the screenshots and playtest package. For a local run,
 make `playwright` available to Node or point `PLAYWRIGHT_MODULE` to an existing
 installation. Install Chromium through Playwright or set `KETHRA_BROWSER`
 to a local Chromium-based executable.
+
+After building, run `node scripts/point-progression-balance.mjs 6` to compare four progression plans against each bot profile. The argument sets the number of seeds per scenario.
 
 ## Portable tester build
 
