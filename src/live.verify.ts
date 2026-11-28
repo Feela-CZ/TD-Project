@@ -1,6 +1,6 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, ULTIMATE_POINT_COST, UPGRADE_POINT_THRESHOLD, upgradeMaxRank, visualLaneForCreep } from './live.ts';
+import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, ULTIMATE_POINT_COST, UPGRADE_POINT_THRESHOLD, ultimateUnlockWave, upgradeMaxRank, visualLaneForCreep } from './live.ts';
 import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
 
 function advance(match, seconds) {
@@ -109,6 +109,26 @@ ultimateTree.players.human.energy = 5000;
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'multishot');
 const ultimatePlayer = ultimateTree.players.human;
 const ultimateFlux = ultimatePlayer.energy;
+const unlockWave = ultimateUnlockWave('damage');
+const unlockTime = (unlockWave - 1) * RULES.waveSeconds;
+ultimateTree.time = unlockTime - .1;
+ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
+ultimateTree.buyTier3('damage', 'vectorReversal');
+assert.equal(ultimateTree.snapshot().wave, unlockWave - 1);
+assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'the matching max rank and a full balance cannot bypass the wave gate');
+assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
+assert.equal(ultimatePlayer.energy, ultimateFlux);
+const ultimateBot = ultimateTree.players.bot;
+ultimateBot.tier2.damage.multishot = TIER2_MAX_LEVEL;
+ultimateBot.upgradePoints = ULTIMATE_POINT_COST;
+ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
+assert.equal(ultimateBot.tier3.damage.vectorReversal, 0);
+assert.equal(ultimateBot.upgradePoints, ULTIMATE_POINT_COST);
+ultimateTree.time = unlockTime;
+assert.equal(ultimateTree.snapshot().wave, unlockWave);
+ultimateTree.buyTier3For('bot', 'damage', 'vectorReversal');
+assert.equal(ultimateBot.tier3.damage.vectorReversal, 1);
+assert.equal(ultimateBot.upgradePoints, 0);
 ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST - 1;
 ultimateTree.buyTier3('damage', 'vectorReversal');
 assert.equal(ultimatePlayer.tier3.damage.vectorReversal, 0, 'Flux cannot cover a missing upgrade point');

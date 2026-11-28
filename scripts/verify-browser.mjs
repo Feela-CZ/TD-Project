@@ -5,7 +5,8 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FORTRESS } from '../web/turret-motion.mjs';
-import { ULTIMATE_POINT_COST, upgradeMaxRank } from '../dist/live.mjs';
+import { ULTIMATE_POINT_COST, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
+import { RULES } from '../dist/core.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -637,10 +638,25 @@ async function verifyAiming(base) {
       const player = window.aimingTestMatch.players.human;
       player.tower.damage = 1;
       player.tier2.damage.multishot = 5;
-      player.upgradePoints = cost - 1;
+      player.upgradePoints = cost;
     }, ULTIMATE_POINT_COST);
     const vector = page.locator('[data-node="vectorReversal"]');
+    const wave = ultimateUnlockWave('damage');
     await vector.click();
+    assert.equal(await vector.getAttribute('data-locked'), '');
+    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Available from Wave ' + wave + '.');
+    await vector.click();
+    assert.equal(await vector.getAttribute('data-owned'), null);
+    assert.equal(await page.locator('[data-panel-flux]').textContent(), ULTIMATE_POINT_COST + ' points');
+    await page.evaluate(({wave, rules, cost}) => {
+      const match = window.aimingTestMatch;
+      match.time = (wave - 1) * rules.waveSeconds;
+      for (const spawns of Object.values(match.waveSpawns)) spawns.fill(rules.creepsPerWave, 1, wave);
+      for (const player of Object.values(match.players)) player.nextInterestAt = match.time + rules.interestIntervalSeconds;
+      match.players.human.upgradePoints = cost - 1;
+    }, {wave, rules:RULES, cost:ULTIMATE_POINT_COST});
+    await page.waitForFunction(() => document.querySelector('[data-node="vectorReversal"]').hasAttribute('data-unaffordable'));
+    assert.equal(await vector.getAttribute('data-locked'), null);
     assert.equal(await vector.locator('small').textContent(), ULTIMATE_POINT_COST + ' points');
     assert.equal(await vector.getAttribute('data-unaffordable'), '');
     assert.equal(await page.locator('[data-panel-flux]').textContent(), (ULTIMATE_POINT_COST - 1) + ' points');

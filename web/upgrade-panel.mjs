@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, UPGRADE_POINT_THRESHOLD, upgradeMaxRank } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, UPGRADE_POINT_THRESHOLD, ultimateUnlockWave, upgradeMaxRank } from '../dist/live.mjs';
 import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
@@ -292,11 +292,12 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     const active = offer.id === 'overdrive' || offer.kind === 'active';
     const requirement = offer.tier === 2 ? `${nodes.get(currentRoot()).offer.label} at rank 1`
       : offer.tier === 3 ? `${nodes.get(offer.choice).offer.label} at rank ${upgradeMaxRank(currentRoot(), 2)}` : '';
+    const unlockWave = offer.tier === 3 ? ultimateUnlockWave(currentRoot()) : 1;
     text(descriptionTier, TIER_LABELS[offer.tier - 1] + (active ? ' · Active' : ''));
     text(descriptionTitle, offer.label);
     text(descriptionLead, UPGRADE_EFFECTS[offer.id]);
     renderDescriptionDetails(offer);
-    text(descriptionRequirement, requirement && `Requires ${requirement}.`);
+    text(descriptionRequirement, requirement && `Requires ${requirement}${unlockWave > 1 ? ' · Wave ' + unlockWave : ''}.`);
     descriptionRequirement.hidden = !requirement;
     description.dataset.tier = offer.tier;
     descriptionTrigger = returnFocus;
