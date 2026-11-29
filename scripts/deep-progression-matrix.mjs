@@ -29,7 +29,7 @@ for (const candidate of candidates) {
   rows.push({ id: candidate.id, offense: candidate.offense, overlay: candidate.overlay, samples, ...summarize(samples) });
 }
 rows.sort((left, right) => right.meanWave - left.meanWave || right.victoryRate - left.victoryRate || left.id.localeCompare(right.id));
-const report = { generatedAt: new Date().toISOString(), runs, seeds, offset, limit: limit || allCandidates.length, totalCandidates: allCandidates.length, candidates: rows.length, model: 'LiveMatch solo progression at 0.1-second deterministic ticks. Purchases use natural Flux only and are retried when affordable. Every build selects two legal Offense Tier I families, two legal Tier II choices per selected family, and one matching Offense Ultimate. It is measured both as combat-only and as a staged Reserves/Avarice build: combat rank 5 plus one completed primary specialization comes before the economic investment. Mutation is excluded because a solo player does not alter incoming Kethra.', overview: overview(rows), rows };
+const report = { generatedAt: new Date().toISOString(), runs, seeds, offset, limit: limit || allCandidates.length, totalCandidates: allCandidates.length, candidates: rows.length, model: 'LiveMatch solo progression at 0.1-second deterministic ticks. Purchases use natural Flux only and are retried when affordable. Every build selects two legal Offense Tier I families, one Tier II specialization in each of those roots, and one matching Offense Ultimate. It is measured both as combat-only and as a staged Reserves/Avarice build: combat rank 5 plus one completed primary specialization comes before the economic investment. Mutation is excluded because a solo player does not alter incoming Kethra.', overview: overview(rows), rows };
 await mkdir(output, { recursive: true });
 await writeFile(resolve(output, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
 await writeFile(resolve(output, 'report.md'), markdown(report));
@@ -39,19 +39,19 @@ function enumerate() {
   const entries = [];
   for (let left = 0; left < roots.length; left += 1) for (let right = left + 1; right < roots.length; right += 1) {
     const selectedRoots = [roots[left], roots[right]];
-    for (const leftChoices of pairs(TIER2_FAMILIES[selectedRoots[0]].map((choice) => choice.id))) for (const rightChoices of pairs(TIER2_FAMILIES[selectedRoots[1]].map((choice) => choice.id))) {
-      const choices = { [selectedRoots[0]]: leftChoices, [selectedRoots[1]]: rightChoices };
-      for (const ultimateRoot of selectedRoots) for (const ultimateParent of choices[ultimateRoot]) {
+    for (const leftChoice of TIER2_FAMILIES[selectedRoots[0]]) for (const rightChoice of TIER2_FAMILIES[selectedRoots[1]]) {
+      const choices = { [selectedRoots[0]]: leftChoice.id, [selectedRoots[1]]: rightChoice.id };
+      for (const ultimateRoot of selectedRoots) {
+        const ultimateParent = choices[ultimateRoot];
         const index = TIER2_FAMILIES[ultimateRoot].findIndex((choice) => choice.id === ultimateParent);
         const ultimate = TIER3_FAMILIES[ultimateRoot][index];
-        const offense = `${selectedRoots[0]}[${leftChoices.join('+')}] + ${selectedRoots[1]}[${rightChoices.join('+')}] → ${ultimate.id}`;
+        const offense = `${selectedRoots[0]}[${leftChoice.id}] + ${selectedRoots[1]}[${rightChoice.id}] → ${ultimate.id}`;
         for (const [overlay, config] of Object.entries(overlays)) if (!overlayFilter || overlay === overlayFilter) entries.push({ id: `${offense} · ${overlay}`, offense, overlay, plan: planFor(selectedRoots, choices, ultimateRoot, ultimate.id, config) });
       }
     }
   }
   return entries;
 }
-function pairs(values) { const result = []; for (let left = 0; left < values.length; left += 1) for (let right = left + 1; right < values.length; right += 1) result.push([values[left], values[right]]); return result; }
 function rootRanks(node, first, last, branch = 'tower') { return Array.from({ length: Math.min(last, upgradeMaxRank(node, 1)) - first + 1 }, (_, index) => ['root', branch, node, first + index]); }
 function tierRanks(root, choice, first, last) { return Array.from({ length: Math.min(last, upgradeMaxRank(root, 2)) - first + 1 }, (_, index) => ['tier2', root, choice, first + index]); }
 function planFor(selectedRoots, choices, ultimateRoot, ultimate, overlay) {
@@ -59,38 +59,36 @@ function planFor(selectedRoots, choices, ultimateRoot, ultimate, overlay) {
   for (const root of selectedRoots) plan.push(...rootRanks(root, 1, 1));
   if (overlay.rushUltimate) {
     const parent = TIER2_FAMILIES[ultimateRoot].find((choice, index) => TIER3_FAMILIES[ultimateRoot][index]?.id === ultimate)?.id;
-    plan.push(...tierRanks(ultimateRoot, parent, 1, TIER2_MAX_LEVEL), ['ultimate', ultimateRoot, ultimate, 1]);
+    plan.push(...rootRanks(ultimateRoot, 2, 3), ...tierRanks(ultimateRoot, parent, 1, TIER2_MAX_LEVEL), ['ultimate', ultimateRoot, ultimate, 1]);
     return plan;
   }
   if (overlay.allUltimates) {
     for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 5));
-    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0], 1, TIER2_MAX_LEVEL));
-    if (overlay.allUltimates === 'economy') plan.push(...rootRanks('interest', 1, 1), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
-    for (const root of selectedRoots) plan.push(...rootRanks(root, 6, TIER1_MAX_LEVEL), ...tierRanks(root, choices[root][1], 1, TIER2_MAX_LEVEL));
-    if (overlay.allUltimates !== 'economy') plan.push(...rootRanks('overdrive', 1, 1), ...tierRanks('overdrive', 'adrenaline', 1, TIER2_MAX_LEVEL), ['ultimate', 'overdrive', 'nullifyingPurge', 1]);
-    plan.push(...rootRanks('armor', 1, 1, 'mutation'), ...tierRanks('armor', 'armorNet', 1, TIER2_MAX_LEVEL), ['ultimate', 'armor', 'burdenMatrix', 1], ['ultimate', ultimateRoot, ultimate, 1]);
+    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root], 1, TIER2_MAX_LEVEL));
+    if (overlay.allUltimates === 'economy') plan.push(...rootRanks('interest', 1, 2), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
+    for (const root of selectedRoots) plan.push(...rootRanks(root, 6, TIER1_MAX_LEVEL));
+    if (overlay.allUltimates !== 'economy') plan.push(...rootRanks('overdrive', 1, 2), ...tierRanks('overdrive', 'adrenaline', 1, TIER2_MAX_LEVEL), ['ultimate', 'overdrive', 'nullifyingPurge', 1]);
+    plan.push(...rootRanks('armor', 1, 2, 'mutation'), ...tierRanks('armor', 'armorNet', 1, TIER2_MAX_LEVEL), ['ultimate', 'armor', 'burdenMatrix', 1], ['ultimate', ultimateRoot, ultimate, 1]);
     return plan;
   }
-  if (overlay.openingReserves) plan.push(...rootRanks('interest', 1, 1), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
+  if (overlay.openingReserves) plan.push(...rootRanks('interest', 1, 2), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
   if (overlay.hybridReserves) {
     plan.push(...rootRanks('interest', 1, 1));
     for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 3));
     plan.push(...rootRanks('interest', 2, 4), ...tierRanks('interest', 'echo', 1, 2));
-    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0], 1, 3));
+    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root], 1, 3));
     plan.push(...rootRanks('interest', 5, TIER1_MAX_LEVEL), ...tierRanks('interest', 'echo', 3, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
   }
   if (overlay.stagedReserves) {
     for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 5));
-    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0], 1, TIER2_MAX_LEVEL));
-    plan.push(...rootRanks('interest', 1, 1), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
+    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root], 1, TIER2_MAX_LEVEL));
+    plan.push(...rootRanks('interest', 1, 2), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
   } else if (!overlay.hybridReserves) {
     for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 3));
-    if (overlay.midReserves) plan.push(...rootRanks('interest', 1, 1), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
-    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0], 1, TIER2_MAX_LEVEL));
+    if (overlay.midReserves) plan.push(...rootRanks('interest', 1, 2), ...tierRanks('interest', 'echo', 1, TIER2_MAX_LEVEL), ['ultimate', 'interest', 'avariceEngine', 1]);
+    for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root], 1, TIER2_MAX_LEVEL));
   }
   for (const root of selectedRoots) plan.push(...rootRanks(root, overlay.stagedReserves ? 6 : 4, TIER1_MAX_LEVEL));
-  if (overlay.hybridReserves) for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0], 4, TIER2_MAX_LEVEL));
-  for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][1], 1, TIER2_MAX_LEVEL));
   plan.push(['ultimate', ultimateRoot, ultimate, 1]);
   return plan;
 }

@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, tier2RequiredRank, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, UPGRADE_TIER_LIMITS, upgradeTierUsage, tier2RequiredRank, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
 
 export function upgradeCost(player, tier, root) {
   const currency = upgradeCurrency(root);
@@ -13,18 +13,19 @@ export function pointLabel(count) {
 function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
   const p=state.players.human, group=UPGRADE_GROUPS[groupIndex];
   if (item.level >= item.max) return 'Maximum rank';
-  if (tier===1 && !item.level && group.nodes.filter(([id])=>(id in p.tower?p.tower:p.mutations)[id]>0).length>=2) return 'You can unlock two basic upgrades per category.';
+  const [basics, specializations, ultimates] = upgradeTierUsage(p, group);
+  if (tier === 1 && basics >= UPGRADE_TIER_LIMITS[0]) return 'Tier I rank budget spent.';
   if (tier===2) {
     const requiredRank = tier2RequiredRank(root);
     if ((root in p.tower ? p.tower : p.mutations)[root] < requiredRank) {
-      return requiredRank === 1 ? 'Unlock the basic upgrade first.' : 'Reach rank ' + requiredRank + ' in the basic upgrade first.';
+      return 'Reach rank ' + requiredRank + ' in the basic upgrade first.';
     }
-    if (!item.level && Object.values(p.tier2[root]).filter(Boolean).length>=2) return 'You can unlock two specializations per basic upgrade.';
+    if (!item.level && specializations >= UPGRADE_TIER_LIMITS[1]) return 'You can unlock two specializations per family.';
   }
   if (tier===3) {
     const required = upgradeMaxRank(root, 2);
     if (p.tier2[root][choice] < required) return `Reach rank ${required} in this specialization first.`;
-    if(group.nodes.some(([id])=>Object.values(p.tier3[id]).some(Boolean))) return 'You can unlock one Ultimate per category.';
+    if (ultimates >= UPGRADE_TIER_LIMITS[2]) return 'You can unlock one Ultimate per category.';
   }
   if(state.result) return 'Match finished';
   if(!running) return 'Start the match to buy upgrades.';

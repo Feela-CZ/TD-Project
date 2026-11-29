@@ -137,7 +137,7 @@ async function scenario(base, mobile, offline = false) {
       });
     }, offline);
     await start.waitFor();
-    assert.equal(await flux(), 150);
+    assert.equal(await flux(), 0);
     assert.equal(await page.locator('#field-tip').count(), 0, 'the battlefield must be clear of tutorial copy');
     assert.equal(await tones(), 0, 'audio must await a player gesture');
     assert.equal(await page.locator('#portrait-wave').textContent(), 'Wave 1 / 60');
@@ -179,16 +179,16 @@ async function scenario(base, mobile, offline = false) {
     const detailsButton = panel.locator('[data-open-description]');
     await press(detailsButton);
     assert.equal(await descriptionTitle.textContent(), 'Ordnance');
-    assert.equal(await ranks.locator('tbody tr').count(), 9);
-    assert.match(await ranks.locator('tbody tr').first().textContent(), /\+5%/);
+    assert.equal(await ranks.locator('tbody tr').count(), 5);
+    assert.match(await ranks.locator('tbody tr').first().textContent(), /22–36/);
     await press(description.locator('[data-close-description]'));
     await description.waitFor({ state:'hidden' });
     await page.waitForFunction(() => document.activeElement.hasAttribute('data-open-description'));
     if (!mobile) {
       await node('damage').press('Shift+Enter');
       assert.equal(await descriptionTitle.textContent(), 'Ordnance');
-      assert.equal(await ranks.locator('tbody tr').count(), 9);
-    assert.match(await ranks.locator('tbody tr').first().textContent(), /\+5%/);
+      assert.equal(await ranks.locator('tbody tr').count(), 5);
+    assert.match(await ranks.locator('tbody tr').first().textContent(), /22–36/);
       assert.equal(await requirement.isVisible(), false);
       await page.keyboard.press('Escape');
       await description.waitFor({ state:'hidden' });
@@ -197,12 +197,12 @@ async function scenario(base, mobile, offline = false) {
     await chooseFamily(page, 'Utility', press);
     assert.deepEqual(await panel.locator('[data-families] button span').allTextContents(), ['Reserves', 'Surge Core', 'Control Nexus']);
     await press(node('overdrive'));
-    assert.equal(await cost(), 'Need 1 point.');
+    assert.equal(await cost(), '1 point');
     await press(node('overdrive'));
     assert.equal(await level('overdrive'), '1 point', 'show the price before the match without buying');
     assert.equal(await tones(), 0, 'selecting or trying an upgrade before the match stays silent');
     await press(node('salvo'));
-    assert.equal(await cost(), 'Unlock the basic upgrade first.');
+    assert.equal(await cost(), 'Reach rank 2 in the basic upgrade first.');
     await press(node('orbitalBreach'));
     assert.equal(await name(), 'Orbital Breach');
     const centers = await Promise.all(['overdrive', 'salvo', 'orbitalBreach'].map(async id => {
@@ -226,10 +226,10 @@ async function scenario(base, mobile, offline = false) {
     if (!offline) {
       await page.evaluate(() => {
         const player = window.aimingTestMatch.players.human;
-        player.upgradePoints = 3;
+        player.upgradePoints = 4;
         player.upgradePointsEarned = 3;
       });
-      await page.waitForFunction(() => document.querySelector('[data-upgrade-points]').textContent === '3');
+      await page.waitForFunction(() => document.querySelector('[data-upgrade-points]').textContent === '4');
     }
     await press(start);
     assert.equal(await start.textContent(), 'Resume');
@@ -239,17 +239,21 @@ async function scenario(base, mobile, offline = false) {
     if (mobile) await press(upgrades);
     await chooseFamily(page, 'Offense', press);
     await press(node('damage'));
-    assert.equal(await cost(), '20 Flux');
+    assert.equal(await cost(), 'Free');
     await press(node('damage'));
-    assert.equal(await flux(), 130);
-    assert.equal(await points(), offline ? 0 : 3, 'Flux purchases leave points intact');
+    assert.equal(await flux(), 0);
+    assert.equal(await points(), offline ? 1 : 4, 'Offense purchases leave points intact');
+    await press(node('damage'));
+    await press(node('damage'));
+    assert.equal(await cost(), '55 Flux · Need 55 Flux.');
+    assert.equal(await panel.locator('#tree-tier-1 span').textContent(), 'Tier I · 3/10');
     if (offline) {
       assert.deepEqual(errors, []);
-      console.log('PASS: the offline game loads and spends Flux without network access.');
+      console.log('PASS: the offline game loads and buys the free ranks without network access.');
       return;
     }
     await chooseFamily(page, 'Utility', press);
-    assert.equal(await panel.locator('[data-panel-flux]').textContent(), '3 points');
+    assert.equal(await panel.locator('[data-panel-flux]').textContent(), '4 points');
     assert.equal(await panel.locator('[data-point-progress]').isVisible(), true);
     assert.equal(await panel.locator('[data-point-progress]').getAttribute('max'), String(UPGRADE_POINT_REQUIREMENTS[3]));
     await press(node('overdrive'));
@@ -258,8 +262,11 @@ async function scenario(base, mobile, offline = false) {
     const beforePurchaseCue = await tones();
     await press(node('overdrive'));
     assert.equal(await tones(), beforePurchaseCue + 2, 'successful purchases play the confirmation sound');
-    assert.equal(await level('overdrive'), '1 / 3', 'players can plan and purchase while paused');
+    assert.equal(await level('overdrive'), '1 / 5', 'players can plan and purchase while paused');
     assert.match(await feedback(), /Unlocked · 1 point/);
+    assert.equal(await level('salvo'), 'Locked');
+    await press(node('overdrive'));
+    assert.equal(await level('overdrive'), '2 / 5');
     assert.equal(await level('salvo'), '1 point');
     assert.equal(await link('salvo').getAttribute('data-owned'), null, 'unlocking the parent does not light its child');
     const before = await points();
@@ -283,7 +290,7 @@ async function scenario(base, mobile, offline = false) {
     assert.equal(await descriptionTitle.textContent(), 'Saturation Burst');
     assert.match(await ranks.locator('tbody tr').first().textContent(), /125%/);
     assert.match(await mechanics.textContent(), /Cooldown\s*48 s/);
-    assert.equal(await requirement.textContent(), 'Requires Surge Core at rank 1.');
+    assert.equal(await requirement.textContent(), 'Requires Surge Core at rank 2.');
     assert.equal(await points(), before, 'releasing a long press must not buy a selected upgrade');
     assert.equal(await level('salvo'), '1 point');
     if (!offline && output) await page.screenshot({ path: join(output, mobile ? 'mobile-upgrade-description.png' : 'desktop-upgrade-description.png') });
@@ -344,8 +351,8 @@ async function scenario(base, mobile, offline = false) {
       await press(page.locator('[data-open-dialog="match-settings"]'));
       await press(page.locator('#restart'));
     }
-    assert.equal(await flux(), 150);
-    assert.equal(await points(), 0);
+    assert.equal(await flux(), 0);
+    assert.equal(await points(), 1);
     assert.equal(await tones(), mutedTones, 'restarting a muted match plays no cue');
     assert.equal(await active.count(), 0, 'restart must reset a purchased ability');
 
@@ -623,7 +630,7 @@ async function verifyCritLabels(base) {
       const human = match.players.human;
       Object.assign(human.creeps[0], { progress: .5, hp: 10000, maxHp: 10000, baseSpeed: 0 });
       human.tower.crit = 1;
-      human.tier2.crit.critMultiplier = 5;
+      human.tier2.crit.critMultiplier = 3;
       match.random.next = () => 0;
     });
     await page.waitForFunction(() => window.critLabels.has('Crit!'));
@@ -640,7 +647,7 @@ async function verifyCritLabels(base) {
     await page.evaluate(() => {
       const match = window.aimingTestMatch;
       const player = match.players.human;
-      player.tier2.crit.staticCharge = 5;
+      player.tier2.crit.staticCharge = 3;
       const target = player.creeps[0];
       Object.assign(target, { progress:.5, baseSpeed:0, hp:10000 });
       for (const [i, progress] of [.52, .55, .585].entries()) {
@@ -665,19 +672,19 @@ async function verifyAiming(base) {
     await page.locator('#start').click();
     await page.evaluate(cost => {
       const player = window.aimingTestMatch.players.human;
-      player.tower.damage = 4;
+      player.tower.damage = 2;
       player.upgradePoints = 3;
       player.energy = cost - 1;
     }, fluxCost);
     const splitVolley = page.locator('[data-node="multishot"]');
     await splitVolley.click();
     assert.equal(await splitVolley.getAttribute('data-locked'), '');
-    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Reach rank 5 in the basic upgrade first.');
+    assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'Reach rank 3 in the basic upgrade first.');
     await splitVolley.click();
     assert.equal(await splitVolley.getAttribute('data-owned'), null);
-    await page.evaluate(() => { window.aimingTestMatch.players.human.tower.damage = 5; });
+    await page.evaluate(() => { window.aimingTestMatch.players.human.tower.damage = 3; });
     await page.waitForFunction(() => !document.querySelector('[data-node="multishot"]').hasAttribute('data-locked'));
-    await page.evaluate(() => { window.aimingTestMatch.players.human.tier2.damage.multishot = 5; });
+    await page.evaluate(() => { window.aimingTestMatch.players.human.tier2.damage.multishot = 3; });
     const vector = page.locator('[data-node="vectorReversal"]');
     await vector.click();
     await page.waitForFunction(() => document.querySelector('[data-node="vectorReversal"]').hasAttribute('data-unaffordable'));
@@ -695,12 +702,14 @@ async function verifyAiming(base) {
     assert.match(await page.locator('#portrait-wave').textContent(), /^Wave 1 /);
     assert.equal(await page.locator('[data-panel-flux]').textContent(), '0 Flux');
     assert.equal(await page.evaluate(() => window.aimingTestMatch.players.human.upgradePoints), 3);
-    await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 4; });
+    await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 5; });
     await chooseFamily(page, 'Utility');
     const root = page.locator('[data-node="overdrive"]');
     await root.click();
     await root.press('Enter');
-    assert.equal(await root.locator('small').textContent(), '1 / 3');
+    assert.equal(await root.locator('small').textContent(), '1 / 5');
+    await root.press('Enter');
+    assert.equal(await root.locator('small').textContent(), '2 / 5');
     const salvo = page.locator('[data-node="salvo"]');
     await salvo.click();
     for (let rank = 1; rank <= upgradeMaxRank('overdrive', 2); rank++) {
@@ -755,7 +764,7 @@ async function verifyAiming(base) {
     const progress = await page.evaluate(() => window.aimingTestMatch.players.human.breachScars[0].progress);
     assert.equal(progress, .48, 'the cast must land at the selected track position');
     await page.evaluate(() => {
-      window.aimingTestMatch.players.human.tower.rewardFloor = 2;
+      window.aimingTestMatch.players.human.tower.rewardFloor = 4;
       window.aimingTestMatch.players.human.upgradePoints = 1;
     });
     const nexus = page.locator('[data-node="rewardFloor"]');
@@ -801,8 +810,8 @@ async function verifyAbilityChoices(base) {
       await page.evaluate(([root, path, ultimate]) => {
         const match = window.aimingTestMatch;
         match.players.human.upgradePoints = 20;
-        match.buy('tower', 'overdrive');
-        if (root !== 'overdrive') match.buy('tower', root);
+        for (let rank = 0; rank < 2; rank++) match.buy('tower', 'overdrive');
+        if (root !== 'overdrive') for (let rank = 0; rank < 2; rank++) match.buy('tower', root);
         match.buyTier2('overdrive', 'salvo');
         for (let rank = 0; rank < 3; rank++) match.buyTier2(root, path);
         match.buyTier3(root, ultimate);

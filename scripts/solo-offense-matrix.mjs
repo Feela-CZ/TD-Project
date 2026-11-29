@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, upgradeMaxRank } from '../dist/live.mjs';
+import { LiveMatch, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
 
 const runs = positive(arg('--runs='), 2);
 const output = resolve(process.cwd(), arg('--output=') ?? 'results/solo-offense-matrix');
@@ -9,14 +9,14 @@ const seeds = Array.from({ length: runs }, (_, index) => 20260828 + index * 7919
 const roots = ['damage', 'attackSpeed', 'crit'];
 const OVERLAYS = Object.freeze({
   none: { label: 'No Utility overlay', early: [], mid: [], late: [] },
-  reservesCapital: { label: 'Reserves + Reclamation Matrix', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','battery',2],['tier2','interest','recovery',3]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','capitalPunishment',1]] },
-  reservesBattery: { label: 'Reserves + Strain Battery', early: [['root','tower','interest',1],['root','tower','rewardFloor',1],['tier2','interest','echo',3],['tier2','interest','battery',2]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','interest','avariceEngine',1]] },
-  reserveSeed: { label: 'Reserves seed opening', early: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
-  reserveVolley: { label: 'Reserves volley opening', early: [['root','tower','interest',1],['tier2','interest','echo',3],['tier2','interest','battery',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
-  reserveDeep: { label: 'Reserves seed then deep investment', early: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [['root','tower','interest',3]] },
-  reserveMid: { label: 'Reserves after first combat specializations', early: [], mid: [['root','tower','interest',1],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], late: [] },
-  orbitalBreach: { label: 'Surge Core + Orbital Breach', early: [['root','tower','rewardFloor',1],['root','tower','overdrive',1],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','overdrive','orbitalBreach',1]] },
-  conjunction: { label: 'Surge Core + Conjunction', early: [['root','tower','rewardFloor',1],['root','tower','overdrive',1],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','rewardFloor','expandedField',2],['tier2','rewardFloor','painTolerance',2],['ultimate','overdrive','conjunctionSpheres',1]] }
+  reservesCapital: { label: 'Reserves + Reclamation Matrix', early: [['root','tower','interest',2],['root','tower','rewardFloor',2],['tier2','interest','battery',2],['tier2','interest','recovery',3]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['ultimate','interest','capitalPunishment',1]] },
+  reservesBattery: { label: 'Reserves + Strain Battery', early: [['root','tower','interest',2],['root','tower','rewardFloor',2],['tier2','interest','echo',3],['tier2','interest','battery',2]], mid: [], late: [['root','tower','interest',3],['root','tower','rewardFloor',3],['ultimate','interest','avariceEngine',1]] },
+  reserveSeed: { label: 'Reserves seed opening', early: [['root','tower','interest',2],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
+  reserveVolley: { label: 'Reserves volley opening', early: [['root','tower','interest',2],['tier2','interest','echo',3],['tier2','interest','battery',2],['ultimate','interest','avariceEngine',1]], mid: [], late: [] },
+  reserveDeep: { label: 'Reserves seed then deep investment', early: [['root','tower','interest',2],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], mid: [], late: [['root','tower','interest',3]] },
+  reserveMid: { label: 'Reserves after first combat specializations', early: [], mid: [['root','tower','interest',2],['tier2','interest','echo',3],['ultimate','interest','avariceEngine',1]], late: [] },
+  orbitalBreach: { label: 'Surge Core + Orbital Breach', early: [['root','tower','rewardFloor',2],['root','tower','overdrive',2],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','overdrive','salvo',3],['ultimate','overdrive','orbitalBreach',1]] },
+  conjunction: { label: 'Surge Core + Conjunction', early: [['root','tower','rewardFloor',2],['root','tower','overdrive',2],['tier2','overdrive','salvo',2],['tier2','overdrive','phaseShield',2]], mid: [], late: [['root','tower','rewardFloor',3],['root','tower','overdrive',3],['tier2','overdrive','phaseShield',3],['ultimate','overdrive','conjunctionSpheres',1]] }
 });
 const overlay = OVERLAYS[overlayId]; if (!overlay) throw new Error(`Unknown overlay: ${overlayId}`);
 const allCandidates = enumerate();
@@ -30,7 +30,7 @@ for (const candidate of candidates) {
   rows.push({ ...candidate, samples, ...summarize(samples) });
 }
 rows.sort((a, b) => b.meanWave - a.meanWave || a.id.localeCompare(b.id));
-const report = { generatedAt: new Date().toISOString(), runs, seeds, matrixSize: allCandidates.length, offset, overlay: overlayId, model: `Solo progression. Bot purchases and bot terminal conditions are disabled. Every candidate fully commits to two legal Offense Tier I families, two Tier II choices per family at L2, one legal Offense Ultimate, and the operational Utility overlay: ${overlay.label}. Mutation purchases are excluded because they do not modify incoming Kethra without an opponent.`, candidates: rows, overview: overview(rows) };
+const report = { generatedAt: new Date().toISOString(), runs, seeds, matrixSize: allCandidates.length, offset, overlay: overlayId, model: `Solo progression. Bot purchases and bot terminal conditions are disabled. Every candidate fully commits to two legal Offense Tier I families, one Tier II specialization in each of those roots, one legal Offense Ultimate, and the operational Utility overlay: ${overlay.label}. Mutation purchases are excluded because they do not modify incoming Kethra without an opponent.`, candidates: rows, overview: overview(rows) };
 await mkdir(output, { recursive: true });
 await writeFile(resolve(output, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
 await writeFile(resolve(output, 'report.md'), markdown(report));
@@ -40,12 +40,13 @@ function enumerate() {
   const candidates = [];
   for (let i = 0; i < roots.length; i += 1) for (let j = i + 1; j < roots.length; j += 1) {
     const selectedRoots = [roots[i], roots[j]];
-    for (const firstChoices of pairs(TIER2_FAMILIES[selectedRoots[0]].map((choice) => choice.id))) for (const secondChoices of pairs(TIER2_FAMILIES[selectedRoots[1]].map((choice) => choice.id))) {
-      const specializations = { [selectedRoots[0]]: firstChoices, [selectedRoots[1]]: secondChoices };
-      for (const ultimateRoot of selectedRoots) for (const parent of specializations[ultimateRoot]) {
+    for (const firstChoice of TIER2_FAMILIES[selectedRoots[0]]) for (const secondChoice of TIER2_FAMILIES[selectedRoots[1]]) {
+      const specializations = { [selectedRoots[0]]: firstChoice.id, [selectedRoots[1]]: secondChoice.id };
+      for (const ultimateRoot of selectedRoots) {
+        const parent = specializations[ultimateRoot];
         const index = TIER2_FAMILIES[ultimateRoot].findIndex((choice) => choice.id === parent);
         const ultimate = TIER3_FAMILIES[ultimateRoot][index];
-        const label = `${selectedRoots.map((root) => `${root}[${specializations[root].join('+')}]`).join(' · ')} → ${ultimate.id}`;
+        const label = `${selectedRoots.map((root) => `${root}[${specializations[root]}]`).join(' · ')} → ${ultimate.id}`;
         candidates.push({ id: label, roots: selectedRoots, specializations, ultimate: ultimate.id, plan: planFor(selectedRoots, specializations, ultimateRoot, ultimate.id) });
       }
     }
@@ -53,14 +54,12 @@ function enumerate() {
   return candidates;
 }
 
-function pairs(values) { const result = []; for (let i = 0; i < values.length; i += 1) for (let j = i + 1; j < values.length; j += 1) result.push([values[i], values[j]]); return result; }
 function planFor(selectedRoots, specializations, ultimateRoot, ultimate) {
-  const plan = selectedRoots.map((root) => ['root', 'tower', root, 1]);
+  const plan = selectedRoots.map(root => ['root', 'tower', root, tier2RequiredRank(root)]);
   plan.push(...overlay.early);
-  for (const root of selectedRoots) plan.push(['tier2', root, specializations[root][0], 2]);
+  for (const root of selectedRoots) plan.push(['tier2', root, specializations[root], 2]);
   plan.push(...overlay.mid);
-  for (const root of selectedRoots) plan.push(['tier2', root, specializations[root][1], 2]);
-  for (const root of selectedRoots) plan.push(['root', 'tower', root, 3]);
+  for (const root of selectedRoots) plan.push(['root', 'tower', root, upgradeMaxRank(root, 1)]);
   plan.push(...overlay.late);
   const ultimateIndex = TIER3_FAMILIES[ultimateRoot].findIndex(entry => entry.id === ultimate);
   const specialization = TIER2_FAMILIES[ultimateRoot][ultimateIndex].id;

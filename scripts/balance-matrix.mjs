@@ -6,13 +6,13 @@ const V1 = { requiemL2Transfer:.75, hpGrowthFromWave11:12 };
 const V2 = { ...V1, critChanceL1:.10, critChanceL2:.20, staticL1:.40, staticL2:.62 };
 const V3 = { ...V1, batteryL1Threshold:250,batteryL2Threshold:250,batteryHighThreshold:400,batteryL1Count:1,batteryL2Count:2,batteryHighCount:3,armorNetL1:.35,armorNetL2:.60,emergencyL1Chance:.75,inertialL1:.002,inertialL2:.003,inertialCapL1:.12,inertialCapL2:.22,kineticL1Threshold:45,kineticL2Threshold:30,kineticL1Speed:.30,kineticL2Speed:.55 };
 const variants = { V0:{}, V1, V2, V3, V4:{...V2,...V3}, V5:{...V2,...V3,multishotL2Chance:.22,requiemL2Transfer:.65,hpGrowthFromWave11:13} };
-const foundation = root => Array.from({ length:tier2RequiredRank(root) }, () => ['r','tower',root]);
+const foundation = (root, branch = 'tower') => Array.from({ length:tier2RequiredRank(root) }, () => ['r',branch,root]);
 const strategies = {
   damage:[...foundation('damage'),['t','damage','reaper'],['t','damage','reaper'],['t','damage','cryo'],['t','damage','cryo']],
   attackSpeed:[...foundation('attackSpeed'),['t','attackSpeed','requiem'],['t','attackSpeed','requiem'],['t','attackSpeed','rhythm'],['t','attackSpeed','rhythm']],
   crit:[...foundation('crit'),['t','crit','critChance'],['t','crit','critChance'],['t','crit','staticCharge'],['t','crit','staticCharge']],
-  interest:[['r','tower','interest'],['t','interest','echo'],['t','interest','echo'],['t','interest','battery'],['t','interest','battery']],
-  defense:[['r','mutation','speed'],['t','speed','kinetic'],['t','speed','kinetic'],['r','mutation','armor'],['t','armor','armorNet'],['t','armor','armorNet']]
+  interest:[...foundation('interest'),['t','interest','echo'],['t','interest','echo'],['t','interest','battery'],['t','interest','battery']],
+  defense:[...foundation('speed','mutation'),['t','speed','kinetic'],['t','speed','kinetic'],...foundation('armor','mutation'),['t','armor','armorNet'],['t','armor','armorNet']]
 };
 function median(values) { const sorted=[...values].sort((a,b)=>a-b); return sorted[Math.floor(sorted.length/2)] ?? 0; }
 function play(seed, config, plan, controlled=false) { const match=new LiveMatch(seed, config); if(controlled)match.players.human.energy=5000; let index=0; for(let tick=0;tick<54000&&!match.snapshot().result;tick++){if(tick%20===0&&index<plan.length){const [kind,a,b]=plan[index],before=JSON.stringify(match.snapshot().players.human);if(kind==='r')match.buy(a,b);else match.buyTier2(a,b);if(before!==JSON.stringify(match.snapshot().players.human))index++;}match.step(.05);}const s=match.snapshot(),p=s.players.human;return {terminal:s.result,wave:s.wave,purchases:p.purchaseLog.length,completedPlan:index===plan.length,reachedRelevantL2:index===plan.length,not_evaluable:index!==plan.length,reachedWave11:s.wave>=11,energy:p.energy,earned:p.earnedEnergy,interest:p.interestEnergy,echo:p.echoEnergy,recovery:p.recoveryEnergy,tiers:Object.values(p.tier2).flatMap((x)=>Object.values(x)).filter(Boolean).reduce((a,b)=>a+b,0)}; }

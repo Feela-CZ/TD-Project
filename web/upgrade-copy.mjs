@@ -1,5 +1,5 @@
-import { ORDNANCE_DAMAGE_PER_RANK, tierValue } from '../dist/core.mjs';
-import { ENTROPY_VECTOR_ODDS, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
+import { tierValue } from '../dist/core.mjs';
+import { ENTROPY_VECTOR_ODDS, damageRange, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
 
 const ranks = (count, row) => Array.from({ length: count }, (_, index) => [index + 1, ...row(index + 1)]);
 const decimal = value => Number(value.toFixed(2));
@@ -22,8 +22,9 @@ function specialization(id, columns, facts = []) {
 }
 
 export const UPGRADE_DETAILS = {
-  damage: basic('Base damage', rank => '+' + percent(rank * ORDNANCE_DAMAGE_PER_RANK), [
-    ['Offense upgrades', '+1 flat damage each']
+  damage: basic('Base damage range', rank => damageRange(rank).join('–'), [
+    ['Offense upgrades', '+2 average damage each'],
+    ['Spread', 'Grows with average damage and Ordnance rank']
   ]),
   attackSpeed: basic('Shots per second', rank => tierValue(rank, 1, 1.6, TIER1_MAX_LEVEL).toFixed(2)),
   crit: basic('Critical chance', rank => percent(tierValue(rank, 0, .30, TIER1_MAX_LEVEL))),
@@ -47,7 +48,7 @@ export const UPGRADE_DETAILS = {
   },
   reaper: specialization('reaper', [['Extra damage', value => '+' + percent(value)]], [['Per step', 'Each 10% of missing health']]),
   cryo: specialization('cryo', [['Slow', percent], ['Duration', seconds], ['Burn ticks¹', identity]], [['¹ With Thermite', 'Extra burn ticks']]),
-  requiem: specialization('requiem', [['Overkill transferred', percent]], [['Cooldown', '2 s'], ['Rank 5', 'Can continue to a second target']]),
+  requiem: specialization('requiem', [['Overkill transferred', percent]], [['Cooldown', '2 s'], ['Max rank', 'Can continue to a second target']]),
   burn: specialization('burn', [['Damage per tick', percent]], [['Ticks', '3 at 0.5 s intervals'], ['Based on', 'Damage dealt by the triggering hit'], ['Auto-targeting', 'Prioritizes unburned Kethra'], ['Repeat hits', 'Refresh the burn and keep the next tick']]),
   rhythm: specialization('rhythm', [['Fire rate per stack', value => '+' + percent(value)]], [['Stack limit', '20'], ['Expires after', 'More than 2 s without firing']]),
   critChance: specialization('critChance', [['Critical chance', value => '+' + decimal(value * 100) + ' pp']]),
@@ -107,7 +108,7 @@ export const UPGRADE_DETAILS = {
   nullifyingPurge: { facts: [['Strips', 'Health, armor and speed bonuses in the target area'], ['Slow', '95% for 1.25 s'], ['Cooldown', '80 s']] },
   orbitalBreach: {
     columns: ['Rank', 'Ordnance', 'Cadence¹', 'Precision'],
-    rows: [['1–3', '+20', '35%', '1.5×'], ['4–6', '+45', '50%', '1.75×'], ['7–9', '+75', '50% + 35%', '2×']],
+    rows: [['1–2', '+20', '35%', '1.5×'], ['3–4', '+45', '50%', '1.75×'], ['5', '+75', '50% + 35%', '2×']],
     facts: [['First impact', 'After 0.65 s'], ['Base damage', '110 + 8 per maxed Tier II specialization'], ['¹ Cadence', 'Follow-up meteors as a fraction of the first impact'], ['Cooldown', '75 s']]
   },
   conjunctionSpheres: { facts: [['Sector', 'Choose the Breach or Loop Gate side'], ['Duration', '5 s'], ['Firing', 'Both sectors fire independently'], ['Cooldown', '90 s']] }

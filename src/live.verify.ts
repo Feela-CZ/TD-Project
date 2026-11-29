@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict';
-import { LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, killFluxForCreep as liveKillFluxForCreep, upgradeMaxRank, visualLaneForCreep } from './live.ts';
-import { RULES, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
+import { BOT_PROFILES, LiveMatch, authoredCreepHp, damageRange, deadeyeChance, splitVolleyChance, splitVolleyChances, tier2Value, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, offenseUltimateCost, ULTIMATE_POINT_COST, UPGRADE_POINT_REQUIREMENTS, killFluxForCreep as liveKillFluxForCreep, upgradeMaxRank, visualLaneForCreep } from './live.ts';
+import { RULES, TIER1_MAX_LEVEL as HEADLESS_MAX_LEVEL, bossIncursionForWave, interestRate, killFluxForCreep } from './core.ts';
 
 function advance(match, seconds) {
   for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) match.step(0.05);
@@ -16,8 +16,8 @@ advance(defaultConfigured, 0.05);
 assert.deepEqual(first.snapshot(), second.snapshot(), 'same seed and inputs must reproduce the live match state');
 assert.deepEqual(first.snapshot(), defaultConfigured.snapshot(), 'omitted and empty test-only balance config must preserve identical alpha state');
 assert.equal(first.snapshot().players.human.creeps.length, 1, 'the live match must spawn the first paired creeps at t=0');
-assert.equal(first.snapshot().players.bot.tower.damage, 1, 'the bot spends starting Flux on Offense');
-assert.equal(first.snapshot().players.bot.mutations.maxHp, 0, 'starting Flux cannot buy Mutation');
+assert.equal(first.snapshot().players.bot.tower.damage, 1, 'the bot can take a free Offense rank');
+assert.equal(first.snapshot().players.bot.mutations.maxHp, 1, 'the bot can spend its starting point on Mutation');
 for (const [profile, group, root] of [['balanced', 'mutations', 'maxHp'], ['aggressive', 'mutations', 'speed'], ['economy', 'tower', 'rewardFloor']]) {
   const match = new LiveMatch(77, { botProfile:profile });
   match.players.bot.energy = 0;
@@ -25,19 +25,34 @@ for (const [profile, group, root] of [['balanced', 'mutations', 'maxHp'], ['aggr
   advance(match, .05);
   assert.equal(match.snapshot().players.bot[group][root], 1, 'the bot spends points independently of Flux');
   assert.equal(match.players.bot.upgradePoints, 0);
-  assert.equal(match.players.bot.tower.damage, 0);
+  assert.ok(match.players.bot.tower.damage > 0);
+}
+for (const [profile, {plan}] of Object.entries(BOT_PROFILES)) {
+  const match = new LiveMatch(77, { botProfile:profile, botEnabled:false });
+  const bot = match.players.bot;
+  bot.energy = 100_000;
+  bot.upgradePoints = 100;
+  for (const [kind, root, choice] of plan) {
+    const purchases = bot.purchaseLog.length;
+    if (kind === 'r') match.buyFor('bot', root, choice);
+    else if (kind === 't') match.buyTier2For('bot', root, choice);
+    else match.buyTier3For('bot', root, choice);
+    assert.equal(bot.purchaseLog.length, purchases + 1, [profile, root, choice, match.message].join(' '));
+  }
 }
 const secondHumanFoundation = new LiveMatch(77, { botEnabled:false });
 secondHumanFoundation.buyFor('bot', 'tower', 'damage');
 assert.equal(secondHumanFoundation.snapshot().players.bot.tower.damage, 1, 'the shared match core must accept an explicit second-player purchase');
-assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [35, 44], 'Ordnance rank 9 must raise the innate base Round range by its declared percentage');
+assert.deepEqual(damageRange(0), [21, 33]);
+assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [27, 51]);
+assert.deepEqual(damageRange(TIER1_MAX_LEVEL, 20), [41, 77], 'the flat Offense bonus also increases the rolled spread');
 assert.equal(authoredCreepHp(30), 379, 'the baseline headless curve is reproducible');
-assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [7, 8, 12, 17, 19, 21]);
+assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [7, 7, 10, 22, 24, 26]);
 assert.deepEqual([1, 11, 21, 31, 41, 51].map((wave) => killFluxForCreep(wave, 0)), [8, 9, 11, 13, 16, 20], 'first-lap kill Flux must use the approved whole-number wave bands');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(1, lap)), [8, 6, 4, 3], 'early Kethra rewards must decay proportionally by completed lap');
 assert.deepEqual([0, 1, 2, 3].map((lap) => killFluxForCreep(60, lap)), [20, 15, 11, 8], 'late Kethra rewards must lose meaningful Flux on every completed lap');
 assert.deepEqual(
-  Array.from({ length: TIER1_MAX_LEVEL + 1 }, (_, rank) => killFluxForCreep(60, 99, rank)),
+  Array.from({ length: HEADLESS_MAX_LEVEL + 1 }, (_, rank) => killFluxForCreep(60, 99, rank)),
   [2, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5],
   'every Control Nexus rank must improve the late-lap reward floor'
 );
@@ -45,26 +60,40 @@ assert.deepEqual(bossIncursionForWave(5), { id: 'carapace', label: 'Carapace', a
 assert.deepEqual(bossIncursionForWave(60), { id: 'apex-prime', label: 'Apex Prime', armor: 4, speed: .25, hp: .40 }, 'Wave 60 must carry the final combined Boss Incursion profile');
 const liveTotals = first.snapshot();
 assert.ok(liveTotals.nextIncursionIn > 44.9 && liveTotals.nextIncursionIn <= 45, 'the client snapshot must expose a countdown to the next Incursion');
-first.players.human.tower.damage = TIER1_MAX_LEVEL; first.players.human.tower.attackSpeed = TIER1_MAX_LEVEL; first.players.human.tower.crit = TIER1_MAX_LEVEL;
+first.players.human.tower.damage = TIER1_MAX_LEVEL; first.players.human.tower.attackSpeed = 4; first.players.human.tower.crit = 1;
 const maxTotals = first.snapshot().players.human.combat;
-assert.deepEqual(maxTotals.damage, [62, 71], 'the client snapshot must add one Round damage for every permanent Tier-I upgrade');
-assert.equal(maxTotals.attackRate, 1.6, 'the client snapshot must expose final permanent attack speed for the PC HUD');
-assert.equal(maxTotals.criticalChance, .3, 'the client snapshot must expose final permanent critical chance for the PC HUD');
+assert.deepEqual(maxTotals.damage, [41, 77], 'the client snapshot includes two average damage per Offense rank');
+assert.equal(maxTotals.attackRate, 1.48, 'the client snapshot must expose final permanent attack speed for the PC HUD');
+assert.equal(maxTotals.criticalChance, .06, 'the client snapshot must expose final permanent critical chance for the PC HUD');
 first.players.human.tower.damage = 0; first.players.human.tower.attackSpeed = 0; first.players.human.tower.crit = 0;
 first.players.human.mutations.armor = 1;
 first.players.human.tier2.damage.multishot = 1;
 first.players.human.tier3.damage.vectorReversal = 1;
-assert.deepEqual(first.snapshot().players.human.combat.damage, [26, 32], 'only Offense ranks contribute flat damage');
+assert.deepEqual(first.snapshot().players.human.combat.damage, [24, 38], 'only Offense ranks contribute average damage');
 first.players.human.mutations.armor = 0;
 first.players.human.tier2.damage.multishot = 0;
 first.players.human.tier3.damage.vectorReversal = 0;
-assert.deepEqual([0, 1, 2, 3, 4, 5].map((rank) => tier2Value(rank, .03, .05)), [0, .03, .035, .04, .045, .05], 'generic Tier-II values must be inert at rank 0 and span their exact declared range across ranks 1–5');
-assert.deepEqual([0, 1, 2, 3, 4, 5].map(splitVolleyChance), [0, .18, .22, .26, .30, .34], 'Split Volley must expose the primary extra-Round chance at every rank');
-assert.deepEqual(splitVolleyChances(5), [.34, .18, .09], 'Split Volley rank 5 must independently roll up to three extra Rounds');
-assert.deepEqual([0, 1, 2, 3, 4, 5].map(deadeyeChance), [0, .04, .08, .13, .18, .24], 'Deadeye Protocol must use its explicit five-rank critical-chance curve');
-for (const [rank, expected] of [[0, 0], [1, .04], [2, .08], [3, .13], [4, .18], [5, .24]]) {
+assert.deepEqual([0, 1, 2, 3].map((rank) => tier2Value(rank, .03, .05)), [0, .03, .04, .05]);
+assert.deepEqual([0, 1, 2, 3].map(splitVolleyChance), [0, .22, .29, .36], 'Split Volley must expose the primary extra-Round chance at every rank');
+assert.deepEqual(splitVolleyChances(TIER2_MAX_LEVEL), [.36, .20, .10], 'Split Volley max rank must independently roll up to three extra Rounds');
+assert.deepEqual([0, 1, 2, 3].map(deadeyeChance), [0, .08, .16, .24]);
+for (const [rank, expected] of [[0, 0], [1, .08], [2, .16], [3, .24]]) {
   first.players.human.tier2.crit.critChance = rank;
   assert.equal(first.snapshot().players.human.combat.criticalChance, expected, `Deadeye Protocol rank ${rank} must expose its declared critical chance`);
+}
+
+for (const [roll, endpoint] of [[0, 0], [.999999, 1]]) {
+  const match = new LiveMatch(79, { botEnabled:false });
+  match.step(.05);
+  const player = match.players.human;
+  match.buy('tower', 'damage');
+  match.buy('tower', 'damage');
+  match.buy('tower', 'damage');
+  Object.assign(player.creeps[0], { progress:.5, baseSpeed:0 });
+  match.random.next = () => roll;
+  match.step(.05);
+  assert.equal(player.projectiles[0].damage, match.snapshot().players.human.combat.damage[endpoint],
+    'ordinary shots use the same range that the HUD publishes');
 }
 
 const bossWave = new LiveMatch(78, { botEnabled: false });
@@ -83,31 +112,47 @@ assert.equal(first.snapshot().players.human.tower.damage, 1, 'a valid human purc
 first.buy('tower', 'damage');
 assert.equal(first.snapshot().players.human.tower.damage, 2, 'a sequential upgrade level must be purchasable');
 for (let level = 3; level <= TIER1_MAX_LEVEL; level += 1) { first.players.human.energy = 5000; first.buy('tower', 'damage'); }
-assert.equal(first.snapshot().players.human.tower.damage, TIER1_MAX_LEVEL, 'Tier I must reach its new nine-rank maximum');
+assert.equal(first.snapshot().players.human.tower.damage, TIER1_MAX_LEVEL, 'Tier I must reach its five-rank maximum');
 first.buy('tower', 'damage');
 assert.equal(first.snapshot().players.human.tower.damage, TIER1_MAX_LEVEL, 'a purchase beyond the Tier I maximum must be safely rejected');
 
-const tierTree = new LiveMatch(91);
-advance(tierTree, 0.05);
+const tierTree = new LiveMatch(91, { botEnabled:false });
+const shopper = tierTree.players.human;
+assert.equal(shopper.energy, 0);
+assert.equal(shopper.upgradePoints, 1);
+for (const root of ['damage', 'attackSpeed', 'crit']) {
+  assert.equal(tierTree.snapshot().players.human.nextTier1Cost, 0);
+  tierTree.buy('tower', root);
+  assert.equal(shopper.tower[root], 1);
+}
+assert.equal(shopper.energy, 0, 'the first three Offense ranks are free across all basic upgrades');
+const paidRank = tierTree.snapshot().players.human.nextTier1Cost;
+assert.ok(paidRank > 0);
 tierTree.buy('tower', 'damage');
-tierTree.players.human.energy = 2000;
-tierTree.buy('tower', 'attackSpeed');
-tierTree.buy('tower', 'crit');
-assert.equal(tierTree.snapshot().players.human.tower.crit, 0, 'the third Tier-I family in Offense must lock after two commitments');
+assert.equal(shopper.tower.damage, 1, 'the fourth rank must cost Flux');
+shopper.energy = 100_000;
 tierTree.buyTier2('interest', 'echo');
-assert.equal(tierTree.snapshot().players.human.tier2.interest.echo, 0, 'a matching Utility root is required');
-for (let rank = 1; rank < 4; rank++) tierTree.buy('tower', 'damage');
-const beforeLockedTier2 = tierTree.players.human.energy;
+assert.equal(shopper.tier2.interest.echo, 0, 'a matching Utility root is required');
+tierTree.buy('tower', 'damage');
+const beforeLockedTier2 = shopper.energy;
 tierTree.buyTier2('damage', 'multishot');
-assert.equal(tierTree.players.human.tier2.damage.multishot, 0, 'the matching Offense root at rank 4 stays locked even with rank 5 total');
-assert.equal(tierTree.players.human.energy, beforeLockedTier2);
+assert.equal(shopper.tier2.damage.multishot, 0, 'the matching Offense root at rank 2 stays locked even with 4 total ranks');
+assert.equal(shopper.energy, beforeLockedTier2);
 tierTree.buy('tower', 'damage');
 tierTree.buyTier2('damage', 'multishot');
-tierTree.buyTier2('damage', 'reaper');
-assert.equal(tierTree.snapshot().players.human.tier2.damage.multishot, 1, 'Tier II unlocks exactly at rank 5 of the given Offense root');
-assert.equal(tierTree.snapshot().players.human.tier2.damage.reaper, 1, 'a second Tier-II choice must be purchasable');
+assert.equal(shopper.tier2.damage.multishot, 1, 'Tier II unlocks at rank 3 in its Offense root');
+for (let rank = 1; rank < 3; rank++) tierTree.buy('tower', 'attackSpeed');
+tierTree.buyTier2('attackSpeed', 'burn');
+assert.equal(shopper.tier2.attackSpeed.burn, 1);
 tierTree.buyTier2('damage', 'cryo');
-assert.equal(tierTree.snapshot().players.human.tier2.damage.cryo, 0, 'the third Tier-II choice must lock after two selections');
+assert.equal(shopper.tier2.damage.cryo, 0, 'two specializations across different roots exhaust the family limit');
+tierTree.buyTier2('damage', 'multishot');
+assert.equal(shopper.tier2.damage.multishot, 2, 'an owned specialization can still rank up');
+for (const root of ['damage', 'damage', 'attackSpeed']) tierTree.buy('tower', root);
+const beforeBudget = shopper.energy;
+tierTree.buy('tower', 'crit');
+assert.equal(shopper.tower.crit, 1, 'the tenth Tier I purchase exhausts the rank budget');
+assert.equal(shopper.energy, beforeBudget);
 
 const ultimateTree = new LiveMatch(88);
 advance(ultimateTree, 0.05);
@@ -116,8 +161,7 @@ for (let rank = 0; rank < 5; rank++) ultimateTree.buy('tower', 'damage');
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'multishot');
 const ultimatePlayer = ultimateTree.players.human;
 const earlyUltimateCost = offenseUltimateCost(TIER2_MAX_LEVEL);
-assert.equal(offenseUltimateCost(13), earlyUltimateCost);
-assert.equal(offenseUltimateCost(20) - earlyUltimateCost, 7 * 65);
+assert.equal(offenseUltimateCost(6) - earlyUltimateCost, 3 * 125);
 assert.equal(ultimateTree.snapshot().wave, 1);
 ultimatePlayer.energy = earlyUltimateCost;
 ultimatePlayer.upgradePoints = ULTIMATE_POINT_COST;
@@ -136,7 +180,7 @@ ultimatePlayer.energy++;
 ultimateTree.buyTier3('damage', 'vectorReversal');
 assert.equal(ultimatePlayer.upgradePoints, ULTIMATE_POINT_COST);
 assert.equal(ultimatePlayer.energy, 0);
-assert.equal(ultimateTree.snapshot().players.human.tier3.damage.vectorReversal, 1, 'the exact Tier-II rank 5 must unlock its matching Ultimate');
+assert.equal(ultimateTree.snapshot().players.human.tier3.damage.vectorReversal, 1, 'the exact Tier-II rank 3 must unlock its matching Ultimate');
 ultimatePlayer.energy = earlyUltimateCost + 1000;
 for (let level = 1; level <= TIER2_MAX_LEVEL; level += 1) ultimateTree.buyTier2('damage', 'reaper');
 const beforeBlockedUltimate = ultimatePlayer.energy;
@@ -148,10 +192,10 @@ const pointMatch = new LiveMatch(92, { botEnabled:false });
 advance(pointMatch, .05);
 const pointPlayer = pointMatch.players.human;
 const initialOffensePrice = pointMatch.snapshot().players.human.nextTier1Cost;
-assert.equal(initialOffensePrice, 20);
+assert.equal(initialOffensePrice, 0);
 pointMatch.buy('mutation', 'armor');
 pointMatch.buy('tower', 'interest');
-assert.equal(pointPlayer.mutations.armor, 0);
+assert.equal(pointPlayer.mutations.armor, 1);
 assert.equal(pointPlayer.tower.interest, 0);
 const pattern = structuredClone(pointPlayer.creeps[0]);
 pointPlayer.upgradeProgress = UPGRADE_POINT_REQUIREMENTS[0] - 3;
@@ -166,7 +210,7 @@ assert.equal(pointPlayer.upgradeProgress, 2.5, 'fusion and boss rewards carry ov
 assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[1]);
 const fluxBefore = pointPlayer.energy;
 pointMatch.buy('mutation', 'armor');
-assert.equal(pointPlayer.mutations.armor, 1);
+assert.equal(pointPlayer.mutations.armor, 2);
 assert.equal(pointPlayer.upgradePoints, 0);
 assert.equal(pointPlayer.energy, fluxBefore);
 assert.equal(pointMatch.snapshot().players.human.nextTier1Cost, initialOffensePrice, 'points do not raise the Flux ladder');
@@ -179,9 +223,10 @@ advance(pointMatch, .05);
 assert.equal(pointPlayer.upgradePoints, 1);
 assert.equal(pointPlayer.upgradeProgress, .5);
 assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[2], 'spending points does not reset the earning curve');
-pointPlayer.upgradePoints = 7 + ULTIMATE_POINT_COST;
+pointPlayer.upgradePoints = 8 + ULTIMATE_POINT_COST;
 pointMatch.buy('tower', 'interest');
-assert.equal(pointMatch.snapshot().players.human.overloadCap, 106);
+pointMatch.buy('tower', 'interest');
+assert.equal(pointMatch.snapshot().players.human.overloadCap, 110);
 pointMatch.buyTier2('interest', 'echo');
 pointMatch.buyTier3('interest', 'avariceEngine');
 assert.equal(pointPlayer.tier3.interest.avariceEngine, 0, 'the Ultimate needs the full matching specialization');
@@ -195,11 +240,12 @@ assert.equal(pointPlayer.upgradePoints, 3);
 pointPlayer.creeps = [{ ...pattern, weight:20 }, { ...pattern, id:22, weight:10, completedLaps:1 }];
 assert.equal(pointMatch.snapshot().players.human.load, 24, 'reserve effects apply to first and subsequent laps');
 pointMatch.buy('tower', 'rewardFloor');
+pointMatch.buy('tower', 'rewardFloor');
 assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .30);
 pointMatch.buyTier2('rewardFloor', 'expandedField');
 assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .34) < 1e-8);
 pointMatch.restart();
-assert.equal(pointMatch.players.human.upgradePoints, 0);
+assert.equal(pointMatch.players.human.upgradePoints, 1);
 assert.equal(pointMatch.players.human.upgradeProgress, 0);
 assert.equal(pointMatch.snapshot().players.human.upgradePointTarget, UPGRADE_POINT_REQUIREMENTS[0]);
 
@@ -213,15 +259,15 @@ const outside = {...structuredClone(returning), id:102, progress:.1};
 nexusPlayer.creeps.push(returning, outside);
 nexusPlayer.tower.rewardFloor = 3;
 nexus.step(.1);
-assert.ok(Math.abs(fresh.progress - .50164) < 1e-8);
-assert.ok(Math.abs(returning.progress - .50164) < 1e-8, 'Nexus slows Kethra inside the firing sector');
+assert.ok(Math.abs(fresh.progress - .50172) < 1e-8);
+assert.ok(Math.abs(returning.progress - .50172) < 1e-8, 'Nexus slows Kethra inside the firing sector');
 assert.ok(Math.abs(outside.progress - .102) < 1e-8);
 assert.equal(nexus.snapshot().players.human.killzoneCoverage, .30);
 
 const reclamation = new LiveMatch(543, { botEnabled:false });
 advance(reclamation, .05);
 const reservePlayer = reclamation.players.human;
-Object.assign(reservePlayer.tower, { damage:9, interest:1, rewardFloor:1 });
+Object.assign(reservePlayer.tower, { damage:TIER1_MAX_LEVEL, interest:1, rewardFloor:1 });
 reservePlayer.tier2.interest.recovery = 3;
 reservePlayer.tier2.rewardFloor.painTolerance = 1;
 Object.assign(reservePlayer.creeps[0], { hp:1, progress:.5, baseSpeed:0 });
@@ -233,14 +279,15 @@ assert.equal(reclamation.snapshot().players.human.overloadCap, 113, 'temporary c
 
 const forge = new LiveMatch(544, { botEnabled:false });
 const forgePlayer = forge.players.human;
-forgePlayer.upgradePoints = 6 + ULTIMATE_POINT_COST;
+forgePlayer.upgradePoints = 7 + ULTIMATE_POINT_COST;
+forge.buy('tower', 'interest');
 forge.buy('tower', 'interest');
 for (let rank = 0; rank < 3; rank++) forge.buyTier2('interest', 'battery');
 forge.buyTier3('interest', 'bioforgeProgram');
 forge.buyBioforgeContract('abomination');
 forge.buyBioforgeContract('abomination');
 assert.equal(forgePlayer.upgradePoints, 0, 'one Abomination contract costs two points exactly once');
-assert.equal(forgePlayer.energy, RULES.startingEnergy);
+assert.equal(forgePlayer.energy, 0);
 assert.equal(forgePlayer.bioforgeContracts[1].abomination, true);
 
 const tempo = new LiveMatch(101);
@@ -266,7 +313,7 @@ const challenger = structuredClone(lead);
 Object.assign(challenger, { id: 2, progress: .41 });
 tracker.creeps.push(challenger);
 tracker.tower.attackSpeed = 1;
-tracker.tier2.attackSpeed.rhythm = 5;
+tracker.tier2.attackSpeed.rhythm = TIER2_MAX_LEVEL;
 const standingRate = tracking.snapshot().players.human.combat.attackRate;
 
 function nextTrackingShot(match = tracking, step = .05) {
@@ -365,7 +412,7 @@ assert.equal(emergencyStatic.player.rhythmStacks, 1);
 assert.equal(emergencyStatic.player.shots, 1);
 
 const multiArc = staticFixture(103);
-multiArc.player.tier2.crit.staticCharge = 5;
+multiArc.player.tier2.crit.staticCharge = TIER2_MAX_LEVEL;
 const extras = [.55, .595, .640].map((progress, index) => ({...structuredClone(multiArc.secondary), id:30 + index, progress}));
 multiArc.player.creeps.push(...extras);
 multiArc.match.step(.05);
@@ -373,7 +420,7 @@ advance(multiArc.match, .3);
 assert.deepEqual(multiArc.match.snapshot().dischargeArcs[0].path.map(point => point.id), [multiArc.primary.id, multiArc.secondary.id, 30, 31]);
 const losses = [multiArc.secondary, ...extras].map(creep => 100 - creep.hp);
 assert.ok(losses[0] > 0 && Math.abs(losses[0] - 2 * losses[1]) < 1e-8 && Math.abs(losses[1] - 2 * losses[2]) < 1e-8);
-assert.equal(losses[3], 0, 'rank five limits the chain to three distinct targets');
+assert.equal(losses[3], 0, 'max rank limits the chain to three distinct targets');
 assert.equal(multiArc.player.shots, 1);
 advance(multiArc.match, .3);
 assert.equal(multiArc.match.snapshot().dischargeArcs.length, 0);
@@ -383,8 +430,8 @@ bioTarStatic.player.tier2.damage.cryo = TIER2_MAX_LEVEL;
 bioTarStatic.player.tier2.attackSpeed.burn = 1;
 Object.assign(bioTarStatic.primary, { hp: 100, maxHp: 100 });
 bioTarStatic.match.step(0.05); advance(bioTarStatic.match, 0.3);
-assert.equal(bioTarStatic.primary.slow, .24, 'Bio-Tar rank 5 must apply its approved slow to the primary hit');
-assert.equal(bioTarStatic.primary.burn.left, 6, 'Bio-Tar rank 5 must add three ticks to the three-tick Thermite trace');
+assert.equal(bioTarStatic.primary.slow, .24, 'Bio-Tar max rank must apply its approved slow to the primary hit');
+assert.equal(bioTarStatic.primary.burn.left, 6, 'Bio-Tar max rank must add three ticks to the three-tick Thermite trace');
 assert.equal(bioTarStatic.secondary.slow, .24, 'Static Discharge must apply Bio-Tar to the secondary target');
 assert.equal(bioTarStatic.secondary.slowUntil, bioTarStatic.primary.slowUntil, 'the primary and chain hits apply Bio-Tar on the same frame');
 assert.equal(bioTarStatic.secondary.burn.left, 6, 'Static Discharge must apply a fresh Bio-Tar-extended Thermite trace');
@@ -449,6 +496,7 @@ function fourLateLapKills(rank) {
 assert.deepEqual([0, 1, 2, 3].map(fourLateLapKills), [8, 8, 8, 8], 'Nexus affects coverage independently of the Flux reward');
 
 const economy = new LiveMatch(10);
+economy.players.human.energy = 150;
 advance(economy, 18.05);
 const economyState = economy.snapshot().players.human;
 assert.equal(economyState.interestEnergy, 1, 'at 0.25% on 150 Flux, the third fractional interest tick must pay a whole Flux');
@@ -511,7 +559,7 @@ fullMatch.restart();
 const restarted = fullMatch.snapshot();
 assert.equal(restarted.result, null, 'restart after a terminal state must clear the previous result');
 assert.equal(restarted.time, 0, 'restart must reset the match clock');
-assert.equal(restarted.players.human.energy, 150, 'restart must restore starting energy');
+assert.equal(restarted.players.human.energy, 0, 'restart must restore starting energy');
 assert.equal(restarted.players.human.creeps.length, 0, 'restart must clear active creeps before the new match begins');
 advance(fullMatch, 0.05);
 assert.equal(fullMatch.snapshot().players.human.creeps.length, 1, 'the restarted match must start normally with its opening creep');

@@ -7,14 +7,16 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - Matches against a bot with four selectable profiles.
 - 60-wave deterministic combat loop with delayed physical Rounds.
 - Three upgrade branches: **Offense**, **Mutation**, and **Utility**.
-- All Offense upgrades cost Flux. Mutation and Utility share upgrade points earned from weighted Kethra kills.
-- Offense has nine Tier I and five Tier II ranks. Each Offense specialization requires rank 5 in its matching Tier I upgrade. Mutation and Utility have three ranks per Tier I or II upgrade. Each Ultimate requires its matching specialization at maximum rank.
+- Matches start with 0 Flux, the first three Offense ranks free, and one upgrade point shared by Mutation and Utility.
+- All trees have 5/3/1 ranks per upgrade. Each family allows 10 Tier I ranks across all three basics, two Tier II specializations, and one Ultimate. Tier II requires matching Tier I rank 3 in Offense and rank 2 in Mutation or Utility. Ultimates require a maxed specialization.
 - Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
 
-Offense Ultimates cost 2,250 Flux plus 65 per Offense Tier II rank above 13. They become affordable through kill income and require the matching Tier II specialization at rank 5. Tier I starts at 20 Flux and increases by 8 per purchase. Tier II starts at 80 Flux and increases by 10. First-lap kills yield 7, 8, 12, 17, 19, and 21 Flux across successive ten-wave bands. Interest applies to a balance of up to 500 Flux.
+After three free Offense ranks, Tier I costs 55 Flux plus 35 per paid rank. Tier II costs 95 Flux plus 65 per purchased specialization rank. Offense Ultimates cost 3,000 Flux plus 125 per Tier II rank above three. First-lap kills yield 7, 7, 10, 22, 24, and 26 Flux across successive ten-wave bands. Interest applies to a balance of up to 500 Flux.
 
-Upgrade points cost 36, 42, 55, 60, 68, 78, and then 90 weighted kills each. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Mutation and Utility Ultimates cost three points. Both sides can bank unspent points.
+After the free starting point, additional points require 27, 32, 39, 47, 54, 60, 66, and then 72 weighted kills each. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Mutation and Utility Ultimates cost three points. Both sides can bank unspent points.
+
+Base shot damage starts at 21–33. Each Offense rank adds 2 average damage, and the roll spreads further as average damage and Ordnance rank rise.
 
 Live Kethra gain 10 base HP per wave until Wave 10 and 5 thereafter. Bot profiles continue building Offense through the late game.
 

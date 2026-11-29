@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, UPGRADE_TIER_LIMITS, upgradeTierUsage, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
 import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
@@ -6,11 +6,13 @@ const makeBasic = ([id, label]) => ({ id, label, tier: 1, max: upgradeMaxRank(id
 const HOLD_DELAY = 550;
 const HOLD_TOLERANCE = 10;
 const SWIPE_THRESHOLD = 44;
+const TIER_NAMES = ['I', 'II', 'III'];
 const TIER_LABELS = ['Tier I · Basic upgrade', 'Tier II · Specialization', 'Tier III · Ultimate'];
 
 export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   const desktopLayout = matchMedia('(min-width: 1120px) and (min-height: 660px)');
   const tree = panel.querySelector('.upgrade-tree');
+  const tierTitles = [1, 2, 3].map(tier => tree.querySelector('#tree-tier-' + tier + ' span'));
   const families = panel.querySelector('[data-families]');
   const specializations = panel.querySelector('[data-specializations]');
   const ultimates = panel.querySelector('[data-ultimates]');
@@ -79,6 +81,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   }
 
   function priceLabel({ price, currency }) {
+    if (price === 0) return 'Free';
     return currency === 'point' ? pointLabel(price) : price + ' Flux';
   }
 
@@ -149,6 +152,11 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     buildTree();
     const p = player();
     const destination = nodes.get(selected)?.offer;
+    const usage = upgradeTierUsage(p, UPGRADE_GROUPS[groupIndex]);
+    tierTitles.forEach((title, index) => {
+      const tier = TIER_NAMES[index];
+      text(title, 'Tier ' + tier + ' · ' + usage[index] + '/' + UPGRADE_TIER_LIMITS[index]);
+    });
     const showPoints = groupIndex !== 0;
     text(balance, showPoints ? pointLabel(p.upgradePoints) : Math.floor(p.energy) + ' Flux');
     progress.hidden = !showPoints;

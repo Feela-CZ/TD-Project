@@ -19,7 +19,7 @@ for (const profile of profiles) for (const candidate of candidates) {
   const samples = seeds.map((seed) => play(seed, candidate.plan, profile));
   rows.push({ profile: profile.id, offense: candidate.offense, samples, ...summarize(samples) });
 }
-const report = { generatedAt: new Date().toISOString(), runs, seeds, candidates: candidates.length, trajectories: rows.length * runs, model: 'Solo, natural Flux only, no bot. All legal two-family Offense routes are tested. Each build buys its two Tier I roots, develops both to rank 3, completes its first Tier II specialization, finishes Tier I, completes its second Tier II specialization, then buys the matching Ultimate. Active abilities are used whenever ready. This isolates the effect of the global price ladder on a deep, combat-first progression policy.', profiles, overview: profiles.map((profile) => aggregate(profile, rows.filter((row) => row.profile === profile.id))), rows };
+const report = { generatedAt: new Date().toISOString(), runs, seeds, candidates: candidates.length, trajectories: rows.length * runs, model: 'Solo, natural Flux only, no bot. Tests two-root Offense builds. Each build develops both roots to rank 3, completes the two selected specializations, raises the roots to rank 5, then saves for a matching Ultimate. Active abilities are used whenever ready. This isolates the effect of the global price ladder on a deep, combat-first progression policy.', profiles, overview: profiles.map((profile) => aggregate(profile, rows.filter((row) => row.profile === profile.id))), rows };
 await mkdir(output, { recursive: true });
 await writeFile(resolve(output, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
 await writeFile(resolve(output, 'report.md'), markdown(report));
@@ -29,20 +29,20 @@ function enumerate() {
   const entries = [];
   for (let left = 0; left < roots.length; left += 1) for (let right = left + 1; right < roots.length; right += 1) {
     const selectedRoots = [roots[left], roots[right]];
-    for (const leftChoices of pairs(TIER2_FAMILIES[selectedRoots[0]].map((choice) => choice.id))) for (const rightChoices of pairs(TIER2_FAMILIES[selectedRoots[1]].map((choice) => choice.id))) {
-      const choices = { [selectedRoots[0]]: leftChoices, [selectedRoots[1]]: rightChoices };
-      for (const ultimateRoot of selectedRoots) for (const ultimateParent of choices[ultimateRoot]) {
+    for (const leftChoice of TIER2_FAMILIES[selectedRoots[0]]) for (const rightChoice of TIER2_FAMILIES[selectedRoots[1]]) {
+      const choices = { [selectedRoots[0]]: leftChoice.id, [selectedRoots[1]]: rightChoice.id };
+      for (const ultimateRoot of selectedRoots) {
+        const ultimateParent = choices[ultimateRoot];
         const ultimate = TIER3_FAMILIES[ultimateRoot][TIER2_FAMILIES[ultimateRoot].findIndex((choice) => choice.id === ultimateParent)];
-        entries.push({ offense: `${selectedRoots[0]}[${leftChoices.join('+')}] + ${selectedRoots[1]}[${rightChoices.join('+')}] → ${ultimate.id}`, plan: planFor(selectedRoots, choices, ultimateRoot, ultimate.id) });
+        entries.push({ offense: `${selectedRoots[0]}[${leftChoice.id}] + ${selectedRoots[1]}[${rightChoice.id}] → ${ultimate.id}`, plan: planFor(selectedRoots, choices, ultimateRoot, ultimate.id) });
       }
     }
   }
   return entries;
 }
-function pairs(values) { const result = []; for (let left = 0; left < values.length; left += 1) for (let right = left + 1; right < values.length; right += 1) result.push([values[left], values[right]]); return result; }
 function rootRanks(node, first, last) { return Array.from({ length: last - first + 1 }, (_, index) => ['root', 'tower', node, first + index]); }
 function tierRanks(root, choice) { return Array.from({ length: TIER2_MAX_LEVEL }, (_, index) => ['tier2', root, choice, index + 1]); }
-function planFor(selectedRoots, choices, ultimateRoot, ultimate) { const plan = []; for (const root of selectedRoots) plan.push(...rootRanks(root, 1, 1)); for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 3)); for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][0])); for (const root of selectedRoots) plan.push(...rootRanks(root, 4, TIER1_MAX_LEVEL)); for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root][1])); plan.push(['ultimate', ultimateRoot, ultimate, 1]); return plan; }
+function planFor(selectedRoots, choices, ultimateRoot, ultimate) { const plan = []; for (const root of selectedRoots) plan.push(...rootRanks(root, 1, 1)); for (const root of selectedRoots) plan.push(...rootRanks(root, 2, 3)); for (const root of selectedRoots) plan.push(...tierRanks(root, choices[root])); for (const root of selectedRoots) plan.push(...rootRanks(root, 4, TIER1_MAX_LEVEL)); plan.push(['ultimate', ultimateRoot, ultimate, 1]); return plan; }
 function play(seed, plan, profile) {
   const match = new LiveMatch(seed, { botEnabled: false, soloProgression: true, tier1PriceMultiplier: profile.tier1PriceMultiplier, tier2PriceMultiplier: profile.tier2PriceMultiplier });
   let cursor = 0; let completionAt = null;

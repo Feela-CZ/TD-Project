@@ -25,8 +25,8 @@ function root(node, from, to, branch='tower') { return Array.from({ length:to-fr
 function tier(rootId, choice, from=1, to=upgradeMaxRank(rootId, 2)) { return Array.from({ length:to-from+1 }, (_, index) => ['tier2', rootId, choice, from + index]); }
 function offensePlan(economy) {
   const plan = [...root('damage',1,1), ...root('attackSpeed',1,1), ...root('damage',2,tier2RequiredRank('damage')), ...root('attackSpeed',2,tier2RequiredRank('attackSpeed')), ...tier('damage','multishot'), ...tier('attackSpeed','requiem')];
-  if (economy) plan.push(...root('interest',1,1), ...tier('interest','echo'), ['ultimate','interest','avariceEngine',1]);
-  plan.push(...root('damage',tier2RequiredRank('damage') + 1,TIER1_MAX_LEVEL), ...root('attackSpeed',tier2RequiredRank('attackSpeed') + 1,TIER1_MAX_LEVEL), ...tier('damage','reaper'), ...tier('attackSpeed','burn'), ['ultimate','damage','vectorReversal',1]);
+  if (economy) plan.push(...root('interest',1,tier2RequiredRank('interest')), ...tier('interest','echo'), ['ultimate','interest','avariceEngine',1]);
+  plan.push(...root('damage',tier2RequiredRank('damage') + 1,TIER1_MAX_LEVEL), ...root('attackSpeed',tier2RequiredRank('attackSpeed') + 1,TIER1_MAX_LEVEL), ['ultimate','damage','vectorReversal',1]);
   return plan;
 }
 function play(seed, profile, plan) {

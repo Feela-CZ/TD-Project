@@ -45,8 +45,14 @@ for(const [groupIndex,group] of UPGRADE_GROUPS.entries()) {
   }
   const m=new LiveMatch(81,{botEnabled:false});m.players.human.energy=100000;
   m.players.human.upgradePoints=100;
-  for(const [root] of group.nodes.slice(0,2))m.buy(root in m.players.human.tower?'tower':'mutation',root);
-  const root=group.nodes[2][0];
-  assert.match(upgradeBlock(m.snapshot(),{tier:1,root,groupIndex,item:{id:root,level:0,max:upgradeMaxRank(root, 1)},running:true}),/two basic upgrades/);
+  for (const [index, [root]] of group.nodes.entries()) {
+    for (let rank = 0; rank < [5, 4, 1][index]; rank++) m.buy(group.branch, root);
+  }
+  const root = group.nodes[2][0];
+  const levels = group.branch === 'tower' ? m.players.human.tower : m.players.human.mutations;
+  assert.equal(levels[root], 1, 'all three Tier I choices can be purchased');
+  assert.match(upgradeBlock(m.snapshot(), {tier:1, root, groupIndex, item:{id:root, level:1, max:upgradeMaxRank(root, 1)}, running:true}), /rank budget spent/);
+  m.buy(group.branch, root);
+  assert.equal(levels[root], 1, 'the eleventh rank is rejected');
 }
 console.log(`PASS: mobile upgrade availability, all 27 Tier II paths and Ultimates, ${purchases} purchases, live prices and branch locks.`);

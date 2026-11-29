@@ -9,62 +9,60 @@ const spec = (id, choice, ranks = 1) => Array.from({ length:ranks }, () => match
 const ultimate = (id, choice) => match => match.buyTier3(id, choice);
 const offensePlans = {
   standard: {
+    rush: [...root('tower', 'damage', 3), ...root('tower', 'attackSpeed', 3), ...spec('damage', 'reaper', 3), ...spec('attackSpeed', 'burn')],
     opening: [
-      ...root('tower', 'damage', 3), ...root('tower', 'attackSpeed', 2),
-      ...root('tower', 'damage', 3), ...root('tower', 'attackSpeed', 4), ...spec('damage', 'reaper', 5),
-      ...spec('attackSpeed', 'burn', 5), ...spec('damage', 'multishot', 3)
+      ...root('tower', 'damage', 2), ...root('tower', 'attackSpeed'), ...root('tower', 'damage'),
+      ...root('tower', 'attackSpeed', 2), ...spec('damage', 'reaper', 3), ...spec('attackSpeed', 'burn', 3)
     ],
-    development: [
-      ...root('tower', 'damage', 3), ...root('tower', 'attackSpeed', 3),
-      ...spec('damage', 'multishot', 2), ...spec('attackSpeed', 'rhythm', 5)
-    ],
+    development: [...root('tower', 'damage', 2), ...root('tower', 'attackSpeed'), ...root('tower', 'crit')],
     finale: ultimate('damage', 'cullingEdict')
   },
   precision: {
+    rush: [...root('tower', 'damage', 3), ...root('tower', 'crit', 3), ...spec('damage', 'multishot', 3), ...spec('crit', 'critChance')],
     opening: [
-      ...root('tower', 'damage', 3), ...root('tower', 'crit', 2), ...root('tower', 'damage', 2), ...spec('damage', 'multishot', 2),
-      ...root('tower', 'damage'), ...root('tower', 'crit', 4), ...spec('damage', 'multishot', 3),
-      ...spec('crit', 'critChance', 5), ...spec('crit', 'critMultiplier', 3)
+      ...root('tower', 'damage', 2), ...root('tower', 'crit'), ...root('tower', 'damage'),
+      ...root('tower', 'crit', 2), ...spec('damage', 'multishot', 3), ...spec('crit', 'critChance', 3)
     ],
-    development: [
-      ...root('tower', 'damage', 3), ...root('tower', 'crit', 3), ...spec('damage', 'reaper', 5), ...spec('crit', 'critMultiplier', 2)
-    ],
+    development: [...root('tower', 'attackSpeed', 2), ...root('tower', 'damage'), ...root('tower', 'crit')],
     finale: ultimate('damage', 'vectorReversal')
   },
   cadencePrecision: {
+    rush: [...root('tower', 'attackSpeed', 3), ...root('tower', 'crit', 3), ...spec('attackSpeed', 'rhythm', 3), ...spec('crit', 'staticCharge')],
     opening: [
-      ...root('tower', 'attackSpeed', 3), ...root('tower', 'crit', 2), ...root('tower', 'attackSpeed', 6),
-      ...spec('attackSpeed', 'rhythm', 5), ...root('tower', 'crit', 4), ...spec('crit', 'staticCharge', 3)
+      ...root('tower', 'attackSpeed', 2), ...root('tower', 'crit'), ...root('tower', 'attackSpeed'),
+      ...root('tower', 'crit', 2), ...spec('attackSpeed', 'rhythm', 3), ...spec('crit', 'staticCharge', 3)
     ],
-    development: [
-      ...root('tower', 'crit', 3), ...spec('crit', 'staticCharge', 2),
-      ...spec('attackSpeed', 'burn', 5), ...spec('crit', 'critChance', 5)
-    ],
+    development: [...root('tower', 'attackSpeed', 2), ...root('tower', 'crit'), ...root('tower', 'damage')],
     finale: ultimate('attackSpeed', 'overclockProtocol')
   }
 };
 const offenseKey = process.argv[3] ?? 'standard';
 if (!Object.hasOwn(offensePlans, offenseKey)) throw new Error('Unknown Offense plan: ' + offenseKey);
-const { opening, development, finale } = offensePlans[offenseKey];
+const { rush, opening, development, finale } = offensePlans[offenseKey];
 const sidePlans = {
+  rush: [
+    ...root('tower', 'rewardFloor', 2), ...spec('rewardFloor', 'expandedField', 3),
+    ...root('tower', 'overdrive'), ...root('tower', 'interest', 2),
+    ...spec('interest', 'echo', 3), ultimate('rewardFloor', 'commandOverride')
+  ],
   mutation: [
-    ...root('mutation', 'maxHp'), ...root('mutation', 'armor'),
+    ...root('mutation', 'maxHp'), ...root('mutation', 'armor', 2),
     ...spec('armor', 'swarm', 3), ultimate('armor', 'broodFracture'),
     ...root('mutation', 'maxHp', 2), ...root('tower', 'rewardFloor', 3)
   ],
   utility: [
-    ...root('tower', 'rewardFloor'), ...root('tower', 'interest'),
+    ...root('tower', 'rewardFloor'), ...root('tower', 'interest', 2),
     ...spec('interest', 'echo', 3), ultimate('interest', 'avariceEngine'),
     ...root('tower', 'rewardFloor', 2), ...root('tower', 'interest', 2), ...spec('rewardFloor', 'expandedField', 3)
   ],
   mixed: [
-    ...root('tower', 'rewardFloor'), ...spec('rewardFloor', 'expandedField'), ...root('mutation', 'maxHp'),
-    ...spec('rewardFloor', 'expandedField', 2), ...root('tower', 'rewardFloor'), ultimate('rewardFloor', 'commandOverride'),
+    ...root('tower', 'rewardFloor', 2), ...root('mutation', 'maxHp'),
+    ...spec('rewardFloor', 'expandedField', 3), ultimate('rewardFloor', 'commandOverride'),
     ...root('mutation', 'armor'), ...root('tower', 'rewardFloor'), ...root('tower', 'interest', 2)
   ]
 };
 const builds = [
-  { name:'rush', offense:[...opening, finale, ...development], ultimateIndex:opening.length, side:sidePlans.mixed },
+  { name:'rush', offense:[...rush, finale], ultimateIndex:rush.length, side:sidePlans.rush },
   { name:'standard', offense:[...opening, ...development, finale], ultimateIndex:opening.length + development.length, side:sidePlans.mixed },
   { name:'mutation', offense:[...opening, ...development, finale], ultimateIndex:opening.length + development.length, side:sidePlans.mutation },
   { name:'utility', offense:[...opening, ...development, finale], ultimateIndex:opening.length + development.length, side:sidePlans.utility }
@@ -116,10 +114,14 @@ function play(seed, botProfile, build) {
       sideIndex++;
       if (spent === ULTIMATE_POINT_COST) sideUltimate ??= wave;
     }
+    if (player.tower.overdrive && match.time - player.lastOverdriveAt >= 120 &&
+      player.creeps.filter(creep => creep.hp > 0 && Math.abs(creep.progress - .5) <= .15).length >= 2) {
+      match.activateOverdrive();
+    }
     if (player.tempoCharge) match.activateTempoCharge();
   }
   return { firstPointWave, offenseAffordable, offenseUltimate, sideUltimate, playerStrain25, botStrain25, bankAt30, ranksAt15,
-    result:match.result?.split(' ')[0] ?? 'timeout', wave:match.snapshot().wave };
+    result:match.result?.split(' ')[0] ?? 'timeout', wave:match.snapshot().wave, endFlux:player.energy };
 }
 
 const median = values => {
@@ -134,11 +136,11 @@ for (const bot of bots) {
     const runs = Array.from({ length:seedCount }, (_, index) => play(20260825 + index, bot, build));
     rows.push({ bot, build:build.name, wins:runs.filter(run => run.result === 'victory').length,
       timeouts:runs.filter(run => run.result === 'timeout').length, endWave:median(runs.map(run => run.wave)),
-      point1:median(runs.map(run => run.firstPointWave)), ranks15:median(runs.map(run => run.ranksAt15)), bank30:median(runs.map(run => run.bankAt30)), funds:median(runs.map(run => run.offenseAffordable)),
+      point1:median(runs.map(run => run.firstPointWave)), ranks15:median(runs.map(run => run.ranksAt15)), bank30:median(runs.map(run => run.bankAt30)), funds:median(runs.map(run => run.offenseAffordable)), endFlux:median(runs.map(run => run.endFlux)),
       offenseN:runs.filter(run => run.offenseUltimate !== null).length, offense:median(runs.map(run => run.offenseUltimate)),
       sideN:runs.filter(run => run.sideUltimate !== null).length, side:median(runs.map(run => run.sideUltimate)),
       player25:median(runs.map(run => run.playerStrain25)), bot25:median(runs.map(run => run.botStrain25)) });
   }
 }
-console.log({ seedCount, offenseKey, offensePrice:[offenseUltimateCost(13), offenseUltimateCost(20)], sidePrice:ULTIMATE_POINT_COST });
+console.log({ seedCount, offenseKey, offensePrice:[offenseUltimateCost(3), offenseUltimateCost(6)], sidePrice:ULTIMATE_POINT_COST });
 console.table(rows);

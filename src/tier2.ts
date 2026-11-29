@@ -1,20 +1,20 @@
 // @ts-check
 
-/** Tier-II catalogue. These values mirror DEC-TD-007's approved test baseline. */
+/** Tier-II catalogue. Live rank values are defined in live.ts. */
 export const TIER2_FAMILIES = Object.freeze({
   damage: Object.freeze([
-    { id: 'multishot', label: 'Split Volley', kind: 'passive', detail: 'Independent chances for extra Rounds. Rank 1: 18% for one; rank 2: 22% / 6% for up to two; rank 3: 26% / 10% / 3% for up to three; rank 4: 30% / 14% / 6%; rank 5: 34% / 18% / 9%.' },
-    { id: 'reaper', label: 'Reaper’s Gaze', kind: 'passive', detail: 'Ranks 1–5: +3% → +5% damage per 10% missing HP.' },
-    { id: 'cryo', label: 'Bio-Tar Rounds', kind: 'passive', detail: 'Ranks 1–5 slow by 4% / 8% / 12% / 18% / 24% for 1 / 1.25 / 1.5 / 1.75 / 2 s. With Thermite, adds 1 / 1 / 2 / 2 / 3 burn ticks.' }
+    { id: 'multishot', label: 'Split Volley', kind: 'passive', detail: 'Each shot independently rolls for extra Rounds.' },
+    { id: 'reaper', label: 'Reaper’s Gaze', kind: 'passive', detail: 'Deal more damage for each 10% of missing HP.' },
+    { id: 'cryo', label: 'Bio-Tar Rounds', kind: 'passive', detail: 'Hits slow Kethra and add extra Thermite ticks.' }
   ]),
   attackSpeed: Object.freeze([
-    { id: 'requiem', label: 'Shrapnel Requiem', kind: 'passive', detail: 'Ranks 1–5 transfer 15% / 30% / 50% / 75% / 100% of final overkill. Only rank 5 can continue to a second Kethra; cooldown 2 s.' },
-    { id: 'burn', label: 'Thermite Trace', kind: 'passive', detail: 'Three 0.5 s ticks, each dealing 3% / 6% / 9% / 12% / 16% of the triggering hit. Default targeting prioritizes unburned Kethra. Repeat hits refresh the burn and keep the next tick.' },
-    { id: 'rhythm', label: 'Combat Rhythm', kind: 'passive', detail: '20 stacks; ranks 1–5 scale from +1.25% → +2% APS per stack.' }
+    { id: 'requiem', label: 'Shrapnel Requiem', kind: 'passive', detail: 'Transfers overkill damage to another Kethra. Max rank can continue to a second target.' },
+    { id: 'burn', label: 'Thermite Trace', kind: 'passive', detail: 'Three 0.5 s ticks, each dealing 6% / 11% / 16% of the triggering hit. Default targeting prioritizes unburned Kethra. Repeat hits refresh the burn and keep the next tick.' },
+    { id: 'rhythm', label: 'Combat Rhythm', kind: 'passive', detail: 'Consecutive shots increase fire rate, up to 20 stacks.' }
   ]),
   crit: Object.freeze([
-    { id: 'critChance', label: 'Deadeye Protocol', kind: 'passive', detail: 'Ranks 1–5: +4 / +8 / +13 / +18 / +24 critical percentage points.' },
-    { id: 'critMultiplier', label: 'Terminal Vector', kind: 'passive', detail: 'Ranks 1–5 set critical multiplier to 2.2× / 2.4× / 2.6× / 2.8× / 3.0×.' },
+    { id: 'critChance', label: 'Deadeye Protocol', kind: 'passive', detail: 'Increases critical hit chance.' },
+    { id: 'critMultiplier', label: 'Terminal Vector', kind: 'passive', detail: 'Increases critical hit damage.' },
     { id: 'staticCharge', label: 'Static Discharge', kind: 'passive', detail: 'A critical hit sends an arc to nearby Kethra. Higher ranks increase the jump range, damage and number of jumps.' }
   ]),
   armor: Object.freeze([
