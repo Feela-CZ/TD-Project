@@ -269,11 +269,12 @@ tracker.tower.attackSpeed = 1;
 tracker.tier2.attackSpeed.rhythm = 5;
 const standingRate = tracking.snapshot().players.human.combat.attackRate;
 
-function nextTrackingShot() {
-  const fired = tracker.shots;
-  for (let i = 0; i < 40 && tracker.shots === fired; i++) tracking.step(.05);
-  assert.ok(tracker.shots > fired, 'the cannon must fire at an eligible target');
-  return tracker.projectiles.at(-1).targetId;
+function nextTrackingShot(match = tracking, step = .05) {
+  const player = match.players.human;
+  const fired = player.shots;
+  for (let i = 0; i < 40 && player.shots === fired; i++) match.step(step);
+  assert.ok(player.shots > fired, 'the cannon must fire at an eligible target');
+  return player.projectiles.at(-1).targetId;
 }
 
 assert.equal(nextTrackingShot(), lead.id, 'automatic targeting acquires the enemy nearest the sector center');
@@ -306,6 +307,42 @@ tracking.setPriority('manual');
 lead.progress = .49;
 tracking.setManualTarget(lead.id);
 assert.equal(nextTrackingShot(), lead.id, 'manual targeting overrides the prior automatic target');
+
+const thermite = new LiveMatch(109, { botEnabled: false });
+thermite.step(.05);
+thermite.waveSpawns.human[1] = RULES.creepsPerWave;
+const burner = thermite.players.human;
+const firstTarget = burner.creeps[0];
+Object.assign(firstTarget, { progress: .5, hp: 1000, maxHp: 1000, baseSpeed: 0 });
+const secondTarget = { ...structuredClone(firstTarget), id: 2, progress: .51 };
+const thirdTarget = { ...structuredClone(firstTarget), id: 3, progress: .53 };
+burner.creeps.push(secondTarget, thirdTarget);
+burner.tower.attackSpeed = TIER1_MAX_LEVEL;
+burner.tier2.attackSpeed.burn = TIER2_MAX_LEVEL;
+burner.tier2.attackSpeed.rhythm = TIER2_MAX_LEVEL;
+burner.tier3.attackSpeed.overclockProtocol = 1;
+
+assert.equal(nextTrackingShot(thermite, .01), firstTarget.id);
+assert.equal(nextTrackingShot(thermite, .01), secondTarget.id, 'Thermite auto-aim skips a target with a shot still in flight');
+assert.equal(firstTarget.burn, null, 'the second shot must leave before the first impact');
+assert.equal(nextTrackingShot(thermite, .01), thirdTarget.id, 'Thermite auto-aim skips both burning and incoming targets');
+assert.ok(firstTarget.burn);
+assert.equal(burner.rhythmStacks, 1, 'changing target retains Combat Rhythm credit even under Overclock');
+assert.equal(nextTrackingShot(thermite, .01), thirdTarget.id, 'with no fresh target the cannon keeps firing');
+thermite.step(.1);
+const firstTick = thirdTarget.burn.at;
+const repeatedImpact = burner.projectiles.find(shot => shot.targetId === thirdTarget.id).impactAt;
+while (thermite.time + 1e-8 < repeatedImpact) thermite.step(.01);
+assert.equal(thirdTarget.burn.at, firstTick, 'a repeat hit cannot postpone the next burn tick');
+while (thermite.time + 1e-8 < firstTick) thermite.step(.01);
+assert.equal(thirdTarget.burn.left, 2, 'burn damage ticks during sustained fire on the same target');
+assert.equal(firstTarget.burn.left, 2, 'switching targets gives the original burn time to tick');
+
+burner.tier3.rewardFloor.commandOverride = 1;
+thermite.setPriority('manual');
+thermite.setManualTarget(thirdTarget.id);
+burner.creeps.push({ ...structuredClone(firstTarget), id: 4, burn: null });
+assert.equal(nextTrackingShot(thermite, .01), thirdTarget.id, 'explicit manual aim keeps the chosen burning target');
 
 function staticFixture(seed, emergency = 0) {
   const match = new LiveMatch(seed); advance(match, 0.05);

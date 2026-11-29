@@ -48,7 +48,7 @@ export const UPGRADE_DETAILS = {
   reaper: specialization('reaper', [['Extra damage', value => '+' + percent(value)]], [['Per step', 'Each 10% of missing health']]),
   cryo: specialization('cryo', [['Slow', percent], ['Duration', seconds], ['Burn ticks¹', identity]], [['¹ With Thermite', 'Extra burn ticks']]),
   requiem: specialization('requiem', [['Overkill transferred', percent]], [['Cooldown', '2 s'], ['Rank 5', 'Can continue to a second target']]),
-  burn: specialization('burn', [['Damage per tick', percent]], [['Ticks', '3 at 0.5 s intervals'], ['Based on', 'Damage dealt by the triggering hit']]),
+  burn: specialization('burn', [['Damage per tick', percent]], [['Ticks', '3 at 0.5 s intervals'], ['Based on', 'Damage dealt by the triggering hit'], ['Auto-targeting', 'Prioritizes unburned Kethra'], ['Repeat hits', 'Refresh the burn and keep the next tick']]),
   rhythm: specialization('rhythm', [['Fire rate per stack', value => '+' + percent(value)]], [['Stack limit', '20'], ['Expires after', 'More than 2 s without firing']]),
   critChance: specialization('critChance', [['Critical chance', value => '+' + decimal(value * 100) + ' pp']]),
   critMultiplier: specialization('critMultiplier', [['Critical damage', multiplier]]),

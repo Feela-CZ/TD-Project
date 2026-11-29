@@ -275,7 +275,7 @@ export class LiveMatch {
     if (burn) c.burn = {
       damage:final * rankedValue(burn, THERMITE_TICK_DAMAGE),
       left:3 + (bioTar ? rankedValue(bioTar, BIO_TAR_THERMITE_TICKS) : 0),
-      at:this.time + .5
+      at:c.burn?.at ?? this.time + .5
     };
     if (q.arc) this.#stagger(c);
     const discharge = lvl(p, 'crit', 'staticCharge');
@@ -345,6 +345,13 @@ export class LiveMatch {
       return alternate;
     }
     if (p.priorityMode === 'manual' && p.activeTargetId !== null) return this.#activeTarget(p, zone) ?? null;
+    if (p.priorityMode === 'default' && lvl(p, 'attackSpeed', 'burn')) {
+      const incoming = new Set(p.projectiles
+        .filter(shot => shot.primary && !shot.final && !shot.forceMiss)
+        .map(shot => shot.targetId));
+      const unburned = candidates.filter(creep => !creep.burn && !incoming.has(creep.id));
+      if (unburned.length) candidates = unburned;
+    }
 
     const current = candidates.find(creep => creep.id === p.trackedTargetIds[zone]);
     if (current) {

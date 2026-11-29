@@ -9,7 +9,7 @@ export const TIER2_FAMILIES = Object.freeze({
   ]),
   attackSpeed: Object.freeze([
     { id: 'requiem', label: 'Shrapnel Requiem', kind: 'passive', detail: 'Ranks 1–5 transfer 15% / 30% / 50% / 75% / 100% of final overkill. Only rank 5 can continue to a second Kethra; cooldown 2 s.' },
-    { id: 'burn', label: 'Thermite Trace', kind: 'passive', detail: 'Three 0.5 s ticks, each dealing 3% / 6% / 9% / 12% / 16% of the triggering hit.' },
+    { id: 'burn', label: 'Thermite Trace', kind: 'passive', detail: 'Three 0.5 s ticks, each dealing 3% / 6% / 9% / 12% / 16% of the triggering hit. Default targeting prioritizes unburned Kethra. Repeat hits refresh the burn and keep the next tick.' },
     { id: 'rhythm', label: 'Combat Rhythm', kind: 'passive', detail: '20 stacks; ranks 1–5 scale from +1.25% → +2% APS per stack.' }
   ]),
   crit: Object.freeze([
