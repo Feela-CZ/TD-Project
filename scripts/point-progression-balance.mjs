@@ -1,4 +1,4 @@
-import { BOT_PROFILES, LiveMatch, MAX_WAVES, offenseUltimateCost, ULTIMATE_POINT_COST } from '../dist/live.mjs';
+import { BASE_KILLZONE_COVERAGE, BOT_PROFILES, LiveMatch, MAX_WAVES, offenseUltimateCost, ULTIMATE_POINT_COST } from '../dist/live.mjs';
 import { RULES } from '../dist/core.mjs';
 
 const seedCount = Number(process.argv[2] ?? 6);
@@ -115,7 +115,7 @@ function play(seed, botProfile, build) {
       if (spent === ULTIMATE_POINT_COST) sideUltimate ??= wave;
     }
     if (player.tower.overdrive && match.time - player.lastOverdriveAt >= 120 &&
-      player.creeps.filter(creep => creep.hp > 0 && Math.abs(creep.progress - .5) <= .15).length >= 2) {
+      player.creeps.filter(creep => creep.hp > 0 && Math.abs(creep.progress - .5) <= BASE_KILLZONE_COVERAGE / 2).length >= 2) {
       match.activateOverdrive();
     }
     if (player.tempoCharge) match.activateTempoCharge();

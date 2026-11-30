@@ -16,7 +16,7 @@ After three free Offense ranks, Tier I costs 55 Flux plus 35 per paid rank. Tier
 
 After the free starting point, additional points require 27, 32, 39, 47, 54, 60, 66, and then 72 weighted kills each. A standard Kethra is worth one, fusions combine their constituent weights, and a Boss Incursion adds 50%. Mutation and Utility Ultimates cost three points. Both sides can bank unspent points.
 
-Base shot damage starts at 21–33. Each Offense rank adds 2 average damage, and the roll spreads further as average damage and Ordnance rank rise.
+The base firing sector covers 37.5% of the track. Base shot damage starts at 19–30 and grows with Offense ranks. Each incursion deploys 20 Kethra slots across 6.9 seconds.
 
 Live Kethra gain 10 base HP per wave until Wave 10 and 5 thereafter. Bot profiles continue building Offense through the late game.
 

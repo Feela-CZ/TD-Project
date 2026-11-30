@@ -7,6 +7,34 @@ function advance(match, seconds) {
   for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) match.step(0.05);
 }
 
+const spawnSpacing = new LiveMatch(73, { botEnabled:false });
+function stepTo(match, targetTime) {
+  while (match.time + .1 < targetTime) match.step(.1);
+  match.step(targetTime - match.time);
+}
+const slotInterval = 6.9 / (RULES.creepsPerWave - 1);
+for (const [at, count] of [[slotInterval - .001, 1], [slotInterval + .001, 2], [6.899, 19], [6.901, 20]]) {
+  stepTo(spawnSpacing, at);
+  assert.equal(spawnSpacing.waveSpawns.human[1], count);
+  assert.equal(spawnSpacing.waveSpawns.bot[1], count);
+}
+
+for (const [position, inRange] of [[.3124, false], [.3125, true], [.6875, true], [.6876, false]]) {
+  const match = new LiveMatch(74, { botEnabled:false });
+  match.step(.05);
+  const player = match.players.human;
+  Object.assign(player.creeps[0], { progress:position, baseSpeed:0 });
+  assert.equal(match.snapshot().players.human.hasTargetInRange, inRange);
+  match.step(.05);
+  assert.equal(player.shots, inRange ? 1 : 0, 'the expanded sector bounds govern actual firing');
+}
+
+const meteor = new LiveMatch(75, { botEnabled:false });
+meteor.players.human.tier2.overdrive.salvo = TIER2_MAX_LEVEL;
+meteor.players.human.tier3.overdrive.orbitalBreach = 1;
+meteor.activateUltimate('orbitalBreach');
+assert.ok(Math.abs(meteor.snapshot().players.human.pendingMeteors[0].damage - 108.56) < 1e-8, 'meteor damage is reduced by the same factor as shots');
+
 const first = new LiveMatch(77);
 const second = new LiveMatch(77);
 const defaultConfigured = new LiveMatch(77, {});
@@ -43,9 +71,9 @@ for (const [profile, {plan}] of Object.entries(BOT_PROFILES)) {
 const secondHumanFoundation = new LiveMatch(77, { botEnabled:false });
 secondHumanFoundation.buyFor('bot', 'tower', 'damage');
 assert.equal(secondHumanFoundation.snapshot().players.bot.tower.damage, 1, 'the shared match core must accept an explicit second-player purchase');
-assert.deepEqual(damageRange(0), [21, 33]);
-assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [27, 51]);
-assert.deepEqual(damageRange(TIER1_MAX_LEVEL, 20), [41, 77], 'the flat Offense bonus also increases the rolled spread');
+assert.deepEqual(damageRange(0), [19, 30]);
+assert.deepEqual(damageRange(TIER1_MAX_LEVEL), [25, 47]);
+assert.deepEqual(damageRange(TIER1_MAX_LEVEL, 20), [38, 71], 'the flat Offense bonus also increases the rolled spread');
 assert.equal(authoredCreepHp(30), 379, 'the baseline headless curve is reproducible');
 assert.deepEqual([1, 11, 21, 31, 41, 51].map(wave => liveKillFluxForCreep(wave, 0)), [7, 7, 10, 22, 24, 26]);
 assert.deepEqual([1, 11, 21, 31, 41, 51].map((wave) => killFluxForCreep(wave, 0)), [8, 9, 11, 13, 16, 20], 'first-lap kill Flux must use the approved whole-number wave bands');
@@ -62,14 +90,14 @@ const liveTotals = first.snapshot();
 assert.ok(liveTotals.nextIncursionIn > 44.9 && liveTotals.nextIncursionIn <= 45, 'the client snapshot must expose a countdown to the next Incursion');
 first.players.human.tower.damage = TIER1_MAX_LEVEL; first.players.human.tower.attackSpeed = 4; first.players.human.tower.crit = 1;
 const maxTotals = first.snapshot().players.human.combat;
-assert.deepEqual(maxTotals.damage, [41, 77], 'the client snapshot includes two average damage per Offense rank');
+assert.deepEqual(maxTotals.damage, [38, 71], 'the HUD shows the reduced range with all ten Offense basics bought');
 assert.equal(maxTotals.attackRate, 1.48, 'the client snapshot must expose final permanent attack speed for the PC HUD');
 assert.equal(maxTotals.criticalChance, .06, 'the client snapshot must expose final permanent critical chance for the PC HUD');
 first.players.human.tower.damage = 0; first.players.human.tower.attackSpeed = 0; first.players.human.tower.crit = 0;
 first.players.human.mutations.armor = 1;
 first.players.human.tier2.damage.multishot = 1;
 first.players.human.tier3.damage.vectorReversal = 1;
-assert.deepEqual(first.snapshot().players.human.combat.damage, [24, 38], 'only Offense ranks contribute average damage');
+assert.deepEqual(first.snapshot().players.human.combat.damage, [22, 35], 'only Offense ranks contribute average damage');
 first.players.human.mutations.armor = 0;
 first.players.human.tier2.damage.multishot = 0;
 first.players.human.tier3.damage.vectorReversal = 0;
@@ -241,9 +269,9 @@ pointPlayer.creeps = [{ ...pattern, weight:20 }, { ...pattern, id:22, weight:10,
 assert.equal(pointMatch.snapshot().players.human.load, 24, 'reserve effects apply to first and subsequent laps');
 pointMatch.buy('tower', 'rewardFloor');
 pointMatch.buy('tower', 'rewardFloor');
-assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .30);
+assert.equal(pointMatch.snapshot().players.human.killzoneCoverage, .375);
 pointMatch.buyTier2('rewardFloor', 'expandedField');
-assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .34) < 1e-8);
+assert.ok(Math.abs(pointMatch.snapshot().players.human.killzoneCoverage - .415) < 1e-8);
 pointMatch.restart();
 assert.equal(pointMatch.players.human.upgradePoints, 1);
 assert.equal(pointMatch.players.human.upgradeProgress, 0);
@@ -262,7 +290,7 @@ nexus.step(.1);
 assert.ok(Math.abs(fresh.progress - .50172) < 1e-8);
 assert.ok(Math.abs(returning.progress - .50172) < 1e-8, 'Nexus slows Kethra inside the firing sector');
 assert.ok(Math.abs(outside.progress - .102) < 1e-8);
-assert.equal(nexus.snapshot().players.human.killzoneCoverage, .30);
+assert.equal(nexus.snapshot().players.human.killzoneCoverage, .375);
 
 const reclamation = new LiveMatch(543, { botEnabled:false });
 advance(reclamation, .05);
@@ -537,7 +565,7 @@ for (const [roll, expected] of [[.1, 3], [.6, 4], [.8, 5], [.9, 6], [.95, 7], [.
 }
 
 const projectile = new LiveMatch(9);
-advance(projectile, 21.1);
+advance(projectile, projectile.snapshot().rules.sectorStart * RULES.lapSeconds + .05);
 assert.ok(projectile.snapshot().players.human.projectiles.length > 0, 'the tower must fire at a creep in the fixed sector');
 advance(projectile, 0.1);
 assert.ok(projectile.snapshot().players.human.projectiles.length > 0, 'the projectile must remain visible before its 0.25-second impact');

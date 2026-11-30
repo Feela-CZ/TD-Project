@@ -39,7 +39,7 @@ export const TIER2_FAMILIES = Object.freeze({
   ]),
   rewardFloor: Object.freeze([
     { id: 'painTolerance', label: 'Pain Tolerance', kind: 'passive', detail: 'Adds 7 / 16 / 28 Core Strain capacity.' },
-    { id: 'expandedField', label: 'Killzone Aperture', kind: 'passive', detail: 'Widens the firing sector to 34% / 38% / 42% of the track.' },
+    { id: 'expandedField', label: 'Killzone Aperture', kind: 'passive', detail: 'Widens the base firing sector by 4 / 8 / 12 percentage points.' },
     { id: 'recon', label: 'Spectral Relay', kind: 'passive', detail: 'Rank 1 reveals purchases and strain. Rank 2 reveals Tier I and II. Rank 3 reveals the live battlefield and full tree.' }
   ]),
   overdrive: Object.freeze([

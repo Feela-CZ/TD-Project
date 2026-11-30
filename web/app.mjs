@@ -1,4 +1,4 @@
-import { LiveMatch, BIOFORGE_CONTRACTS, upgradeMaxRank, TIER2_FAMILIES, TIER3_FAMILIES, killFluxForCreep, visualLaneForCreep } from '../dist/live.mjs';
+import { LiveMatch, BASE_KILLZONE_COVERAGE, BIOFORGE_CONTRACTS, upgradeMaxRank, TIER2_FAMILIES, TIER3_FAMILIES, killFluxForCreep, visualLaneForCreep } from '../dist/live.mjs';
 import { createGameAudio } from './game-audio.mjs';
 import { createTouchUi } from './touch-ui.mjs';
 import { createUpgradePanel } from './upgrade-panel.mjs';
@@ -324,7 +324,7 @@ function drawKethra(creep, point, radius, baseColor) {
   context.restore();
 }
 function drawSide(player, side, color, visible) {
-  arenaArt.drawTrack(snapshotTime, color, visible ? player.killzoneCoverage : .3, portalPhase);
+  arenaArt.drawTrack(snapshotTime, color, visible ? player.killzoneCoverage : BASE_KILLZONE_COVERAGE, portalPhase);
   if (player.conjunctionUntil > snapshotTime && player.conjunctionZone) { context.strokeStyle = '#d9bcff88'; context.lineWidth = 28; context.lineCap = 'round'; context.beginPath(); for (let p = player.conjunctionZone.start; p <= player.conjunctionZone.end + .001; p += .01) { const point = routePoint(Math.min(player.conjunctionZone.end,p), side); p > player.conjunctionZone.start ? context.lineTo(point.x,point.y) : context.moveTo(point.x,point.y); } context.stroke(); }
   for (const scar of player.breachScars.filter((scar) => !scar.remote && scar.end > snapshotTime)) { const point=routePoint(scar.progress,side), alpha=Math.min(1,(scar.end-snapshotTime)/.5); context.globalAlpha=alpha*.65; context.fillStyle='#ff7b57'; context.beginPath(); context.arc(point.x,point.y,23+Math.sin(snapshotTime*8)*3,0,Math.PI*2); context.fill(); context.globalAlpha=1; }
   for (const meteor of player.pendingMeteors) { const point=routePoint(meteor.progress,side); context.strokeStyle='#ffbd71'; context.setLineDash([3,4]); context.lineWidth=2; context.beginPath(); context.arc(point.x,point.y,18,0,Math.PI*2); context.stroke(); context.setLineDash([]); }

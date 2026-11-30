@@ -1,5 +1,5 @@
 import { tierValue } from '../dist/core.mjs';
-import { ENTROPY_VECTOR_ODDS, damageRange, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
+import { ENTROPY_VECTOR_ODDS, BASE_KILLZONE_COVERAGE, OFFENSE_DAMAGE_PER_RANK, DAMAGE_OUTPUT_SCALE, damageRange, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
 
 const ranks = (count, row) => Array.from({ length: count }, (_, index) => [index + 1, ...row(index + 1)]);
 const decimal = value => Number(value.toFixed(2));
@@ -23,7 +23,7 @@ function specialization(id, columns, facts = []) {
 
 export const UPGRADE_DETAILS = {
   damage: basic('Base damage range', rank => damageRange(rank).join('–'), [
-    ['Offense upgrades', '+2 average damage each'],
+    ['Offense upgrades', '+' + decimal(OFFENSE_DAMAGE_PER_RANK * DAMAGE_OUTPUT_SCALE) + ' average damage each'],
     ['Spread', 'Grows with average damage and Ordnance rank']
   ]),
   attackSpeed: basic('Shots per second', rank => tierValue(rank, 1, 1.6, TIER1_MAX_LEVEL).toFixed(2)),
@@ -67,7 +67,7 @@ export const UPGRADE_DETAILS = {
   battery: specialization('battery', [['Extra shots', identity]], [['Required strain', '70% of capacity'], ['Interval', '6 s']]),
   recovery: specialization('recovery', [['Capacity bonus', value => '+' + value]], [['Trigger', 'At least 30 overkill damage'], ['Duration', '8 s, refreshes on a new trigger']]),
   painTolerance: specialization('painTolerance', [['Strain capacity', value => '+' + value]]),
-  expandedField: specialization('expandedField', [['Track in range', percent]], [['Base coverage', '30%']]),
+  expandedField: specialization('expandedField', [['Track in range', percent]], [['Base coverage', percent(BASE_KILLZONE_COVERAGE)]]),
   recon: {
     columns: ['Rank', 'Intel revealed'],
     rows: ranks(upgradeMaxRank('rewardFloor', 2), rank => [[
@@ -108,8 +108,8 @@ export const UPGRADE_DETAILS = {
   nullifyingPurge: { facts: [['Strips', 'Health, armor and speed bonuses in the target area'], ['Slow', '95% for 1.25 s'], ['Cooldown', '80 s']] },
   orbitalBreach: {
     columns: ['Rank', 'Ordnance', 'Cadence¹', 'Precision'],
-    rows: [['1–2', '+20', '35%', '1.5×'], ['3–4', '+45', '50%', '1.75×'], ['5', '+75', '50% + 35%', '2×']],
-    facts: [['First impact', 'After 0.65 s'], ['Base damage', '110 + 8 per maxed Tier II specialization'], ['¹ Cadence', 'Follow-up meteors as a fraction of the first impact'], ['Cooldown', '75 s']]
+    rows: [['1–2', '+' + decimal(20 * DAMAGE_OUTPUT_SCALE), '35%', '1.5×'], ['3–4', '+' + decimal(45 * DAMAGE_OUTPUT_SCALE), '50%', '1.75×'], ['5', '+' + decimal(75 * DAMAGE_OUTPUT_SCALE), '50% + 35%', '2×']],
+    facts: [['First impact', 'After 0.65 s'], ['Base damage', decimal(110 * DAMAGE_OUTPUT_SCALE) + ' + ' + decimal(8 * DAMAGE_OUTPUT_SCALE) + ' per maxed Tier II specialization'], ['¹ Cadence', 'Follow-up meteors as a fraction of the first impact'], ['Cooldown', '75 s']]
   },
   conjunctionSpheres: { facts: [['Sector', 'Choose the Breach or Loop Gate side'], ['Duration', '5 s'], ['Firing', 'Both sectors fire independently'], ['Cooldown', '90 s']] }
 };

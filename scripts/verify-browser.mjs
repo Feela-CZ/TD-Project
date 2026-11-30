@@ -180,7 +180,7 @@ async function scenario(base, mobile, offline = false) {
     await press(detailsButton);
     assert.equal(await descriptionTitle.textContent(), 'Ordnance');
     assert.equal(await ranks.locator('tbody tr').count(), 5);
-    assert.match(await ranks.locator('tbody tr').first().textContent(), /22–36/);
+    assert.match(await ranks.locator('tbody tr').first().textContent(), /20–33/);
     await press(description.locator('[data-close-description]'));
     await description.waitFor({ state:'hidden' });
     await page.waitForFunction(() => document.activeElement.hasAttribute('data-open-description'));
@@ -188,7 +188,7 @@ async function scenario(base, mobile, offline = false) {
       await node('damage').press('Shift+Enter');
       assert.equal(await descriptionTitle.textContent(), 'Ordnance');
       assert.equal(await ranks.locator('tbody tr').count(), 5);
-    assert.match(await ranks.locator('tbody tr').first().textContent(), /22–36/);
+    assert.match(await ranks.locator('tbody tr').first().textContent(), /20–33/);
       assert.equal(await requirement.isVisible(), false);
       await page.keyboard.press('Escape');
       await description.waitFor({ state:'hidden' });
