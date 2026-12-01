@@ -23,6 +23,8 @@ const INTEREST_BALANCE_LIMIT = 500;
 export const TIER1_MAX_LEVEL = 5;
 export const TIER2_MAX_LEVEL = 3;
 export const UPGRADE_TIER_LIMITS = Object.freeze([10, 2, 1]);
+const TIER1_FAMILY_LIMIT = 2;
+export const TIER1_FAMILY_LOCK = 'You can upgrade only two Tier I families per category.';
 const FREE_OFFENSE_RANKS = 3;
 export const DAMAGE_OUTPUT_SCALE = .92;
 export const OFFENSE_DAMAGE_PER_RANK = 2;
@@ -44,12 +46,6 @@ const RULES = Object.freeze({
 });
 const SPAWN_INTERVAL = RULES.spawnWindowSeconds / (RULES.creepsPerWave - 1);
 const OFFENSE_ROOTS = ['damage', 'attackSpeed', 'crit'];
-const OFFENSE_FAMILY_LIMIT = 2;
-export const OFFENSE_FAMILY_LOCK = 'You can upgrade only two Offense families per match.';
-export function isOffenseFamilyLocked(player, root) {
-  return OFFENSE_ROOTS.includes(root) && !player.tower[root] &&
-    OFFENSE_ROOTS.filter(id => player.tower[id] > 0).length >= OFFENSE_FAMILY_LIMIT;
-}
 export const upgradeCurrency = (root) => OFFENSE_ROOTS.includes(root) ? 'flux' : 'point';
 export const upgradePointCost = (tier) => tier === 3 ? ULTIMATE_POINT_COST : 1;
 export const killFluxForCreep = (wave, completedLaps) => killFluxByBand(wave, completedLaps, 0, LIVE_KILL_FLUX_BY_WAVE_BAND);
@@ -212,6 +208,11 @@ const tier3Purchases = (p) => OFFENSE_ROOTS.filter((root) => Object.values(p.tie
 const hasUltimate = (p, id) => Object.values(p.tier3).some((choices) => choices[id] > 0);
 const overclockDamageMultiplier = (p) => hasUltimate(p, 'overclockProtocol') ? OVERCLOCK_ROUND_DAMAGE : 1;
 const upgradeGroupByRoot = new Map(UPGRADE_GROUPS.flatMap(group => group.nodes.map(([root]) => [root, group])));
+export function isTier1FamilyLocked(player, root) {
+  const group = upgradeGroupByRoot.get(root);
+  return group !== undefined && rootLvl(player, root) === 0 &&
+    group.nodes.filter(([id]) => rootLvl(player, id) > 0).length >= TIER1_FAMILY_LIMIT;
+}
 export function upgradeTierUsage(player, group) {
   const roots = group.nodes.map(([root]) => root);
   return [
@@ -444,7 +445,7 @@ export class LiveMatch {
     if (!tree || !Object.hasOwn(tree, node)) return false;
     const current = tree[node];
     if (current >= upgradeMaxRank(node, 1)) return this.#reject('This upgrade is at maximum.', quiet);
-    if (isOffenseFamilyLocked(p, node)) return this.#reject(OFFENSE_FAMILY_LOCK, quiet);
+    if (isTier1FamilyLocked(p, node)) return this.#reject(TIER1_FAMILY_LOCK, quiet);
     if (upgradeTierUsage(p, upgradeGroupByRoot.get(node))[0] >= UPGRADE_TIER_LIMITS[0]) return this.#reject('Tier I rank budget spent.', quiet);
     if (!this.#spendOnUpgrade(p, node, 1, quiet, node + ' L' + (current + 1))) return false;
     tree[node]++;

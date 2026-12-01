@@ -42,7 +42,7 @@ const { rush, opening, development, finale } = offensePlans[offenseKey];
 const sidePlans = {
   rush: [
     ...root('tower', 'rewardFloor', 2), ...spec('rewardFloor', 'expandedField', 3),
-    ...root('tower', 'overdrive'), ...root('tower', 'interest', 2),
+    ...root('tower', 'interest', 2),
     ...spec('interest', 'echo', 3), ultimate('rewardFloor', 'commandOverride')
   ],
   mutation: [

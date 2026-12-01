@@ -8,7 +8,7 @@ Playable browser alpha of a deterministic tower-defense duel. Build your fortres
 - 60-wave deterministic combat loop with delayed physical Rounds.
 - Three upgrade branches: **Offense**, **Mutation**, and **Utility**.
 - Matches start with 0 Flux, the first three Offense ranks free, and one upgrade point shared by Mutation and Utility.
-- All trees have 5/3/1 ranks per upgrade. Each family allows 10 Tier I ranks across all three basics, two Tier II specializations, and one Ultimate. Tier II requires matching Tier I rank 3 in Offense and rank 2 in Mutation or Utility. Ultimates require a maxed specialization.
+- All trees have 5/3/1 ranks per upgrade. Each category allows up to two Tier I families (10 ranks total), two Tier II specializations, and one Ultimate. Tier II requires matching Tier I rank 3 in Offense and rank 2 in Mutation or Utility. Ultimates require a maxed specialization.
 - Core Strain sets the fortress limit. Mutation builds pressure in the rival arena. Utility expands firing coverage, provides strain relief, or unlocks abilities and recon.
 - Lightweight Canvas visual layer: animated bioforms, fortress reactor, portals, projectiles, status effects, and a responsive PC-first HUD.
 

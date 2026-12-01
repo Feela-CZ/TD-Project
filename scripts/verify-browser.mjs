@@ -256,7 +256,7 @@ async function scenario(base, mobile, offline = false) {
     assert.equal(await panel.locator('#tree-tier-1 [data-tier-price]').textContent(), '55 Flux');
     assert.equal(await level('crit'), 'Locked');
     await press(node('crit'));
-    assert.equal(await cost(), 'You can upgrade only two Offense families per match.');
+    assert.equal(await cost(), 'You can upgrade only two Tier I families per category.');
     await press(node('crit'));
     assert.equal(await flux(), 0);
     assert.equal(await level('crit'), 'Locked');
@@ -387,6 +387,51 @@ async function scenario(base, mobile, offline = false) {
   }
 }
 
+async function verifyTwoPointFamilies(base) {
+  const page = await browser.newPage({ viewport:{ width:390, height:667 }, hasTouch:true, isMobile:true });
+  const node = id => page.locator(`[data-node="${id}"]`);
+  const level = id => node(id).locator('small');
+  const press = locator => locator.tap();
+  try {
+    await exposeMatch(page);
+    await page.goto(base);
+    await press(page.locator('#start'));
+    await page.evaluate(() => { window.aimingTestMatch.players.human.upgradePoints = 12; });
+    await page.waitForFunction(() => document.querySelector('[data-upgrade-points]').textContent === '12');
+    await press(page.locator('#start'));
+    await press(page.locator('[data-open]'));
+    for (const [category, first, second, third] of [
+      ['Mutation', ['armor', 'armorNet'], ['speed', 'phaseSkip'], 'maxHp'],
+      ['Utility', ['overdrive', 'salvo'], ['rewardFloor', 'expandedField'], 'interest']
+    ]) {
+      await chooseFamily(page, category, press);
+      for (const [basic] of [first, second]) {
+        await press(node(basic));
+        await press(node(basic));
+        await press(node(basic));
+        assert.equal(await level(basic).textContent(), '2 / 5');
+      }
+      const points = page.locator('[data-panel-flux]');
+      const before = await points.textContent();
+      await press(node(third));
+      assert.equal(await page.locator('[data-upgrade-cost]').textContent(), 'You can upgrade only two Tier I families per category.');
+      await press(node(third));
+      assert.equal(await level(third).textContent(), 'Locked');
+      assert.equal(await points.textContent(), before);
+      for (const [basic, specialization] of [first, second]) {
+        await press(node(basic));
+        await press(node(specialization));
+        await press(node(specialization));
+        assert.equal(await level(specialization).textContent(), '1 / 3');
+      }
+    }
+    assert.equal(await page.locator('[data-panel-flux]').textContent(), '0 points');
+    console.log('PASS: touch purchases unlock both Tier II paths in Mutation and Utility with six points each.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyTurretArt(base) {
   const page = await browser.newPage({ viewport: { width:1440, height:1000 } });
   try {
@@ -492,7 +537,7 @@ async function verifyTreeDetailsAndPortals(base) {
           tier.querySelector('.tree-nodes').getBoundingClientRect().top + .5),
         offset: Math.abs(center(tile) - center(root)),
         connected: Math.abs(root.bottom - connector.top) < .5 && Math.abs(tile.top - connector.bottom) < .5 &&
-          links.children.length === 3 && getComputedStyle(links.children[1], '::before').width === '2px'
+          links.children.length === 3 && getComputedStyle(links.children[1], '::before').width === '3px'
       };
     });
     assert.deepEqual(alignment.order, ['3', '2', '1']);
@@ -523,7 +568,7 @@ async function verifyTreeDetailsAndPortals(base) {
         rounded: !bent || [before.borderBottomLeftRadius, before.borderBottomRightRadius,
           after.borderTopLeftRadius, after.borderTopRightRadius].filter(value => parseFloat(value) > 0).length === 2 };
     }));
-    assert.ok(strokes.every(path => path.thickness === 4 && path.glow !== 'none' && path.rounded));
+    assert.ok(strokes.every(path => path.thickness === 5 && path.glow !== 'none' && path.rounded));
     assert.equal(await tree.locator('[data-link="adrenaline"]').evaluate(edge => getComputedStyle(edge).filter), 'none');
 
     await chooseNode('interest');
@@ -1023,6 +1068,7 @@ async function verifyFixedViewports(base) {
   const cases = [
     { width: 320, height: 568, touch: true },
     { width: 390, height: 667, touch: true },
+    { width: 390, height: 844, touch: true },
     { width: 667, height: 375, touch: true },
     { width: 740, height: 300, touch: true },
     { width: 844, height: 390, touch: true },
@@ -1076,14 +1122,32 @@ async function verifyFixedViewports(base) {
         const sheet = await page.locator('#upgrade-sheet').boundingBox();
         const tree = await page.locator('.upgrade-tree').boundingBox();
         assert.ok(sheet.height >= height * .74 && sheet.height <= height * .84);
-        assert.ok(sheet.y >= 120 && sheet.x >= 8);
+        assert.ok(sheet.y >= 112 && sheet.x >= 8);
         assert.ok(tree.height > sheet.height * .6, 'the tree uses the available vertical space');
+        const layout = await page.locator('.upgrade-tree').evaluate(element => ({
+          tiles: [...element.querySelectorAll('.tree-node')].map(tile => tile.getBoundingClientRect().height),
+          links: [...element.querySelectorAll('.tree-links')].map(link => link.getBoundingClientRect().height),
+          title: parseFloat(getComputedStyle(element.querySelector('.tree-tier')).fontSize),
+          price: parseFloat(getComputedStyle(element.querySelector('[data-tier-price]')).fontSize),
+          divider: getComputedStyle(element.querySelector('.tree-tier'), '::after').content
+        }));
+        assert.ok(layout.tiles.every(size => size >= 48 && size <= 63), 'portrait tiles stay compact');
+        assert.ok(layout.links.every(size => size >= 35), 'spare height goes to the connectors');
+        assert.ok(layout.title >= 16 && layout.price >= 15);
+        assert.equal(layout.divider, 'none');
       }
       await page.locator('[data-node="damage"]').click();
       await checkFit('selected upgrade', ['#upgrade-panel', '.upgrade-tree', '.upgrade-detail']);
       for (const family of ['Mutation', 'Utility', 'Offense']) {
         await chooseFamily(page, family);
         await checkFit(`${family} upgrade branch`, ['#upgrade-panel', '.upgrade-tree']);
+        if (width === 320 && family === 'Utility') {
+          await page.locator('[data-node="overdrive"]').tap();
+          await page.locator('[data-node="conjunctionSpheres"]').tap();
+          await checkFit('selected Ultimate', ['#upgrade-panel', '.upgrade-tree', '.upgrade-detail']);
+          assert.ok(await page.locator('.tree-node').evaluateAll(nodes => nodes.every(node =>
+            node.offsetHeight >= 44 && node.scrollHeight <= node.clientHeight + 1)), 'short phone tiles and labels still fit with a long detail open');
+        }
       }
       await page.locator('[data-node="damage"]').press('Shift+Enter');
       await checkFit('upgrade description', ['#upgrade-description', '.upgrade-description-content']);
@@ -1114,7 +1178,7 @@ async function verifyFixedViewports(base) {
       await page.close();
     }
   }
-  console.log('PASS: battlefield, upgrades, descriptions, stats and settings fit seven viewports without scrolling.');
+  console.log('PASS: battlefield, upgrades, descriptions, stats and settings fit eight viewports without scrolling.');
 }
 
 try {
@@ -1134,6 +1198,7 @@ try {
   await verifyTreeDetailsAndPortals(base);
   await scenario(base, false);
   await scenario(base, true);
+  await verifyTwoPointFamilies(base);
   await verifyTurretArt(base);
   await verifyAiming(base);
   await verifyCritLabels(base);

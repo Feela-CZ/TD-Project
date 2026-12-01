@@ -164,7 +164,7 @@ assert.equal(shopper.tier2.interest.echo, 0, 'a matching Utility root is require
 const beforeLockedTier2 = shopper.energy;
 tierTree.buy('tower', 'crit');
 assert.equal(shopper.tower.crit, 0, 'the third Offense family is locked before the total rank cap');
-assert.match(tierTree.message, /only two Offense families/);
+assert.match(tierTree.message, /only two Tier I families/);
 tierTree.buyTier2('damage', 'multishot');
 assert.equal(shopper.tier2.damage.multishot, 0, 'the matching Offense root at rank 2 stays locked');
 assert.equal(shopper.energy, beforeLockedTier2);
