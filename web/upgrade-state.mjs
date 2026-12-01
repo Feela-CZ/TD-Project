@@ -1,4 +1,4 @@
-import { UPGRADE_GROUPS, UPGRADE_TIER_LIMITS, upgradeTierUsage, tier2RequiredRank, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
+import { UPGRADE_GROUPS, UPGRADE_TIER_LIMITS, OFFENSE_FAMILY_LOCK, isOffenseFamilyLocked, upgradeTierUsage, tier2RequiredRank, upgradeCurrency, upgradeMaxRank, upgradePointCost } from '../dist/live.mjs';
 
 export function upgradeCost(player, tier, root) {
   const currency = upgradeCurrency(root);
@@ -13,6 +13,7 @@ export function pointLabel(count) {
 function upgradeLock(state, { tier, root, choice, groupIndex, item, running }) {
   const p=state.players.human, group=UPGRADE_GROUPS[groupIndex];
   if (item.level >= item.max) return 'Maximum rank';
+  if (isOffenseFamilyLocked(p, root)) return OFFENSE_FAMILY_LOCK;
   const [basics, specializations, ultimates] = upgradeTierUsage(p, group);
   if (tier === 1 && basics >= UPGRADE_TIER_LIMITS[0]) return 'Tier I rank budget spent.';
   if (tier===2) {

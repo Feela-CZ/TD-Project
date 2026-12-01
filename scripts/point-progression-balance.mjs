@@ -14,7 +14,7 @@ const offensePlans = {
       ...root('tower', 'damage', 2), ...root('tower', 'attackSpeed'), ...root('tower', 'damage'),
       ...root('tower', 'attackSpeed', 2), ...spec('damage', 'reaper', 3), ...spec('attackSpeed', 'burn', 3)
     ],
-    development: [...root('tower', 'damage', 2), ...root('tower', 'attackSpeed'), ...root('tower', 'crit')],
+    development: [...root('tower', 'damage', 2), ...root('tower', 'attackSpeed', 2)],
     finale: ultimate('damage', 'cullingEdict')
   },
   precision: {
@@ -23,7 +23,7 @@ const offensePlans = {
       ...root('tower', 'damage', 2), ...root('tower', 'crit'), ...root('tower', 'damage'),
       ...root('tower', 'crit', 2), ...spec('damage', 'multishot', 3), ...spec('crit', 'critChance', 3)
     ],
-    development: [...root('tower', 'attackSpeed', 2), ...root('tower', 'damage'), ...root('tower', 'crit')],
+    development: [...root('tower', 'damage', 2), ...root('tower', 'crit', 2)],
     finale: ultimate('damage', 'vectorReversal')
   },
   cadencePrecision: {
@@ -32,7 +32,7 @@ const offensePlans = {
       ...root('tower', 'attackSpeed', 2), ...root('tower', 'crit'), ...root('tower', 'attackSpeed'),
       ...root('tower', 'crit', 2), ...spec('attackSpeed', 'rhythm', 3), ...spec('crit', 'staticCharge', 3)
     ],
-    development: [...root('tower', 'attackSpeed', 2), ...root('tower', 'crit'), ...root('tower', 'damage')],
+    development: [...root('tower', 'attackSpeed', 2), ...root('tower', 'crit', 2)],
     finale: ultimate('attackSpeed', 'overclockProtocol')
   }
 };

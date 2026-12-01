@@ -48,20 +48,20 @@ const plans = {
   fullOrdnanceCadence: [
     ['root','tower','damage',3], ['root','tower','attackSpeed',3],
     ['tier2','damage','reaper',3], ['tier2','attackSpeed','burn',3],
-    ['root','tower','damage',5], ['root','tower','attackSpeed',4], ['root','tower','crit',1],
+    ['root','tower','damage',5], ['root','tower','attackSpeed',5],
     ['ultimate','damage','cullingEdict',1]
   ],
   fullFocusCadence: [
     ['root','tower','attackSpeed',3], ['root','tower','crit',3],
     ['tier2','attackSpeed','burn',3], ['tier2','crit','critChance',3],
-    ['root','tower','attackSpeed',5], ['root','tower','crit',4], ['root','tower','damage',1],
+    ['root','tower','attackSpeed',5], ['root','tower','crit',5],
     ['ultimate','crit','focusCascade',1]
   ],
   fullReservesBridge: [
     ['root','tower','damage',3], ['root','tower','attackSpeed',3], ['root','tower','interest',2],
     ['tier2','damage','cryo',3], ['tier2','attackSpeed','requiem',3],
     ['tier2','interest','echo',3], ['tier2','interest','recovery',2],
-    ['root','tower','damage',5], ['root','tower','attackSpeed',4], ['root','tower','crit',1], ['root','tower','interest',5],
+    ['root','tower','damage',5], ['root','tower','attackSpeed',5], ['root','tower','interest',5],
     ['ultimate','attackSpeed','funeralCircuit',1], ['ultimate','interest','avariceEngine',1]
   ],
   sustainedOffense: [

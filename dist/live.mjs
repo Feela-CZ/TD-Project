@@ -44,6 +44,12 @@ const RULES = Object.freeze({
 });
 const SPAWN_INTERVAL = RULES.spawnWindowSeconds / (RULES.creepsPerWave - 1);
 const OFFENSE_ROOTS = ['damage', 'attackSpeed', 'crit'];
+const OFFENSE_FAMILY_LIMIT = 2;
+export const OFFENSE_FAMILY_LOCK = 'You can upgrade only two Offense families per match.';
+export function isOffenseFamilyLocked(player, root) {
+  return OFFENSE_ROOTS.includes(root) && !player.tower[root] &&
+    OFFENSE_ROOTS.filter(id => player.tower[id] > 0).length >= OFFENSE_FAMILY_LIMIT;
+}
 export const upgradeCurrency = (root) => OFFENSE_ROOTS.includes(root) ? 'flux' : 'point';
 export const upgradePointCost = (tier) => tier === 3 ? ULTIMATE_POINT_COST : 1;
 export const killFluxForCreep = (wave, completedLaps) => killFluxByBand(wave, completedLaps, 0, LIVE_KILL_FLUX_BY_WAVE_BAND);
@@ -161,9 +167,9 @@ const botTiers = (root, choice, count = TIER2_MAX_LEVEL) => Array.from({ length:
 const botUltimate = (root, choice) => ['u', root, choice];
 export const BOT_PROFILES = Object.freeze({
   balanced: Object.freeze({ label:'Balanced', plan:Object.freeze([
-    ...botRoots('tower','damage',1), ...botRoots('tower','attackSpeed',1), ...botRoots('tower','crit',1),
-    ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',2), ...botTiers('damage','reaper'), ...botTiers('attackSpeed','burn'),
-    ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',1), botUltimate('damage','cullingEdict'),
+    ...botRoots('tower','damage',1), ...botRoots('tower','attackSpeed',2),
+    ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',1), ...botTiers('damage','reaper'), ...botTiers('attackSpeed','burn'),
+    ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',2), botUltimate('damage','cullingEdict'),
     ...botRoots('mutation','maxHp',1), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField',1),
     ...botRoots('mutation','maxHp',1), ...botTiers('maxHp','biomass'), botUltimate('maxHp','scavengerInstinct'),
     ...botRoots('tower','overdrive',2), ...botTiers('overdrive','salvo'), ...botTiers('rewardFloor','expandedField',2),
@@ -172,7 +178,7 @@ export const BOT_PROFILES = Object.freeze({
   aggressive: Object.freeze({ label:'Aggressive', plan:Object.freeze([
     ...botRoots('tower','damage',2), ...botRoots('tower','crit',1), ...botRoots('tower','damage',1), ...botRoots('tower','crit',2),
     ...botTiers('damage','multishot'), ...botTiers('crit','critChance'),
-    ...botRoots('tower','damage',1), ...botRoots('tower','crit',1), ...botRoots('tower','attackSpeed',2), botUltimate('damage','vectorReversal'),
+    ...botRoots('tower','damage',2), ...botRoots('tower','crit',2), botUltimate('damage','vectorReversal'),
     ...botRoots('mutation','speed',2), ...botRoots('mutation','maxHp',1), ...botTiers('speed','phaseSkip'),
     ...botRoots('tower','overdrive',2), ...botTiers('overdrive','adrenaline',1), botUltimate('speed','fractalBrood'),
     ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','reconstruction'), ...botTiers('overdrive','adrenaline',2)
@@ -180,7 +186,7 @@ export const BOT_PROFILES = Object.freeze({
   economy: Object.freeze({ label:'Fortified', plan:Object.freeze([
     ...botRoots('tower','damage',1), ...botRoots('tower','attackSpeed',2), ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',1),
     ...botTiers('damage','reaper'), ...botTiers('attackSpeed','rhythm'), ...botRoots('tower','damage',2),
-    ...botRoots('tower','attackSpeed',1), ...botRoots('tower','crit',1), botUltimate('damage','cullingEdict'),
+    ...botRoots('tower','attackSpeed',2), botUltimate('damage','cullingEdict'),
     ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField'), ...botRoots('tower','interest',2),
     ...botTiers('interest','echo'), botUltimate('interest','avariceEngine'), ...botRoots('mutation','maxHp',2), ...botTiers('maxHp','biomass'),
     ...botRoots('tower','interest',3), ...botRoots('tower','rewardFloor',3)
@@ -188,7 +194,7 @@ export const BOT_PROFILES = Object.freeze({
   mutation: Object.freeze({ label:'Mutation-heavy', plan:Object.freeze([
     ...botRoots('tower','damage',2), ...botRoots('tower','attackSpeed',1), ...botRoots('tower','attackSpeed',2), ...botRoots('tower','damage',1),
     ...botTiers('damage','cryo'), ...botTiers('attackSpeed','burn'), ...botRoots('tower','damage',1),
-    ...botRoots('tower','attackSpeed',2), ...botRoots('tower','crit',1), botUltimate('damage','bioTarHalo'),
+    ...botRoots('tower','attackSpeed',2), ...botRoots('tower','damage',1), botUltimate('damage','bioTarHalo'),
     ...botRoots('mutation','maxHp',1), ...botRoots('mutation','armor',2), ...botTiers('armor','swarm'),
     ...botRoots('mutation','maxHp',1), botUltimate('armor','broodFracture'), ...botTiers('maxHp','biomass'),
     ...botRoots('tower','overdrive',2), ...botTiers('overdrive','phaseShield'), ...botRoots('tower','rewardFloor',2), ...botTiers('rewardFloor','expandedField')
@@ -437,6 +443,7 @@ export class LiveMatch {
     if (!tree || !Object.hasOwn(tree, node)) return false;
     const current = tree[node];
     if (current >= upgradeMaxRank(node, 1)) return this.#reject('This upgrade is at maximum.', quiet);
+    if (isOffenseFamilyLocked(p, node)) return this.#reject(OFFENSE_FAMILY_LOCK, quiet);
     if (upgradeTierUsage(p, upgradeGroupByRoot.get(node))[0] >= UPGRADE_TIER_LIMITS[0]) return this.#reject('Tier I rank budget spent.', quiet);
     if (!this.#spendOnUpgrade(p, node, 1, quiet, node + ' L' + (current + 1))) return false;
     tree[node]++;

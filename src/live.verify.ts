@@ -148,23 +148,25 @@ const tierTree = new LiveMatch(91, { botEnabled:false });
 const shopper = tierTree.players.human;
 assert.equal(shopper.energy, 0);
 assert.equal(shopper.upgradePoints, 1);
-for (const root of ['damage', 'attackSpeed', 'crit']) {
+for (const root of ['damage', 'attackSpeed', 'damage']) {
   assert.equal(tierTree.snapshot().players.human.nextTier1Cost, 0);
   tierTree.buy('tower', root);
-  assert.equal(shopper.tower[root], 1);
 }
-assert.equal(shopper.energy, 0, 'the first three Offense ranks are free across all basic upgrades');
+assert.deepEqual([shopper.tower.damage, shopper.tower.attackSpeed, shopper.tower.crit], [2, 1, 0]);
+assert.equal(shopper.energy, 0, 'the first three Offense ranks are free across the chosen families');
 const paidRank = tierTree.snapshot().players.human.nextTier1Cost;
 assert.ok(paidRank > 0);
 tierTree.buy('tower', 'damage');
-assert.equal(shopper.tower.damage, 1, 'the fourth rank must cost Flux');
+assert.equal(shopper.tower.damage, 2, 'the fourth rank must cost Flux');
 shopper.energy = 100_000;
 tierTree.buyTier2('interest', 'echo');
 assert.equal(shopper.tier2.interest.echo, 0, 'a matching Utility root is required');
-tierTree.buy('tower', 'damage');
 const beforeLockedTier2 = shopper.energy;
+tierTree.buy('tower', 'crit');
+assert.equal(shopper.tower.crit, 0, 'the third Offense family is locked before the total rank cap');
+assert.match(tierTree.message, /only two Offense families/);
 tierTree.buyTier2('damage', 'multishot');
-assert.equal(shopper.tier2.damage.multishot, 0, 'the matching Offense root at rank 2 stays locked even with 4 total ranks');
+assert.equal(shopper.tier2.damage.multishot, 0, 'the matching Offense root at rank 2 stays locked');
 assert.equal(shopper.energy, beforeLockedTier2);
 tierTree.buy('tower', 'damage');
 tierTree.buyTier2('damage', 'multishot');
@@ -176,11 +178,8 @@ tierTree.buyTier2('damage', 'cryo');
 assert.equal(shopper.tier2.damage.cryo, 0, 'two specializations across different roots exhaust the family limit');
 tierTree.buyTier2('damage', 'multishot');
 assert.equal(shopper.tier2.damage.multishot, 2, 'an owned specialization can still rank up');
-for (const root of ['damage', 'damage', 'attackSpeed']) tierTree.buy('tower', root);
-const beforeBudget = shopper.energy;
-tierTree.buy('tower', 'crit');
-assert.equal(shopper.tower.crit, 1, 'the tenth Tier I purchase exhausts the rank budget');
-assert.equal(shopper.energy, beforeBudget);
+for (const root of ['damage', 'damage', 'attackSpeed', 'attackSpeed']) tierTree.buy('tower', root);
+assert.deepEqual([shopper.tower.damage, shopper.tower.attackSpeed, shopper.tower.crit], [5, 5, 0]);
 
 const ultimateTree = new LiveMatch(88);
 advance(ultimateTree, 0.05);

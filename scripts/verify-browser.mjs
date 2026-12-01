@@ -247,10 +247,19 @@ async function scenario(base, mobile, offline = false) {
     assert.equal(await flux(), 0);
     assert.equal(await points(), offline ? 1 : 4, 'Offense purchases leave points intact');
     await press(node('damage'));
+    await press(node('attackSpeed'));
+    await press(node('attackSpeed'));
+    assert.equal(await level('attackSpeed'), '1 / 5');
     await press(node('damage'));
     assert.equal(await cost(), '55 Flux · Need 55 Flux.');
     assert.equal(await panel.locator('#tree-tier-1 span').textContent(), 'Tier I · 3/10');
     assert.equal(await panel.locator('#tree-tier-1 [data-tier-price]').textContent(), '55 Flux');
+    assert.equal(await level('crit'), 'Locked');
+    await press(node('crit'));
+    assert.equal(await cost(), 'You can upgrade only two Offense families per match.');
+    await press(node('crit'));
+    assert.equal(await flux(), 0);
+    assert.equal(await level('crit'), 'Locked');
     if (offline) {
       assert.deepEqual(errors, []);
       console.log('PASS: the offline game loads and buys the free ranks without network access.');
@@ -1021,7 +1030,7 @@ async function verifyFixedViewports(base) {
     { width: 1440, height: 900 },
   ];
   for (const { width, height, touch } of cases) {
-    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch, reducedMotion:'reduce' });
     const checkFit = async (label, selectors) => {
       const failures = await page.evaluate(selectors => {
         const overflow = [];
@@ -1035,7 +1044,7 @@ async function verifyFixedViewports(base) {
           if (!rect.width || !rect.height || rect.x < -.5 || rect.y < -.5 ||
               rect.bottom > innerHeight + .5 || rect.right > innerWidth + .5 ||
               element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1) {
-            overflow.push(selector);
+            overflow.push({ selector, bounds:rect.toJSON(), client:[element.clientWidth, element.clientHeight], scroll:[element.scrollWidth, element.scrollHeight] });
           }
         }
         return overflow;
