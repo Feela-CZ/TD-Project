@@ -1145,8 +1145,10 @@ async function verifyFixedViewports(base) {
           await page.locator('[data-node="overdrive"]').tap();
           await page.locator('[data-node="conjunctionSpheres"]').tap();
           await checkFit('selected Ultimate', ['#upgrade-panel', '.upgrade-tree', '.upgrade-detail']);
-          assert.ok(await page.locator('.tree-node').evaluateAll(nodes => nodes.every(node =>
-            node.offsetHeight >= 44 && node.scrollHeight <= node.clientHeight + 1)), 'short phone tiles and labels still fit with a long detail open');
+          const overflow = await page.locator('.tree-node').evaluateAll(nodes => nodes
+            .filter(node => node.offsetHeight < 44 || node.scrollHeight > node.clientHeight + 1)
+            .map(node => ({ id:node.dataset.node, tile:node.offsetHeight, available:node.clientHeight, content:node.scrollHeight })));
+          assert.deepEqual(overflow, [], 'short phone tiles and labels still fit with a long detail open');
         }
       }
       await page.locator('[data-node="damage"]').press('Shift+Enter');
