@@ -351,6 +351,23 @@ function nextTrackingShot(match = tracking, step = .05) {
   return player.projectiles.at(-1).targetId;
 }
 
+const overclock = new LiveMatch(108, { botEnabled:false });
+overclock.step(.05);
+const overclockPlayer = overclock.players.human;
+Object.assign(overclockPlayer.creeps[0], { progress:.5, hp:1000, maxHp:1000, baseSpeed:0 });
+overclockPlayer.tower.attackSpeed = 3;
+overclockPlayer.tier2.attackSpeed.rhythm = TIER2_MAX_LEVEL;
+const normalRate = overclock.snapshot().players.human.combat.attackRate;
+overclockPlayer.tier3.attackSpeed.overclockProtocol = 1;
+const damageWithoutPenalty = damageRange(0, 14);
+const overclockStats = overclock.snapshot().players.human.combat;
+assert.equal(overclockStats.attackRate, normalRate * 3);
+assert.deepEqual(overclockStats.damage, damageWithoutPenalty.map(value => Math.round(value * .35)));
+overclock.random.integer = (_min, max) => max;
+nextTrackingShot(overclock);
+assert.equal(overclockPlayer.projectiles.at(-1).damage, damageWithoutPenalty[1] * .35);
+assert.equal(overclock.snapshot().players.human.combat.rhythmStacks, 1 / 3);
+
 assert.equal(nextTrackingShot(), lead.id, 'automatic targeting acquires the enemy nearest the sector center');
 challenger.progress = .5;
 assert.equal(nextTrackingShot(), lead.id, 'a new enemy nearer the center cannot steal an eligible target');

@@ -1083,7 +1083,7 @@ async function verifyFixedViewports(base) {
       await checkFit('selected upgrade', ['#upgrade-panel', '.upgrade-tree', '.upgrade-detail']);
       for (const family of ['Mutation', 'Utility', 'Offense']) {
         await chooseFamily(page, family);
-        await checkFit('upgrade branch', ['#upgrade-panel', '.upgrade-tree']);
+        await checkFit(`${family} upgrade branch`, ['#upgrade-panel', '.upgrade-tree']);
       }
       await page.locator('[data-node="damage"]').press('Shift+Enter');
       await checkFit('upgrade description', ['#upgrade-description', '.upgrade-description-content']);

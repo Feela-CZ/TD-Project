@@ -1,5 +1,7 @@
 // @ts-check
 
+export const OVERCLOCK_ROUND_DAMAGE = .35;
+
 /** Tier-III catalogue. Every entry requires Level 2 of its exact Tier-II parent. */
 export const TIER3_FAMILIES = Object.freeze({
   damage: Object.freeze([
@@ -10,7 +12,7 @@ export const TIER3_FAMILIES = Object.freeze({
   attackSpeed: Object.freeze([
     { id: 'funeralCircuit', label: 'Funeral Circuit', kind: 'passive', detail: 'Shrapnel Requiem gains its selected Offense companion.' },
     { id: 'thermalRupture', label: 'Thermal Rupture', kind: 'passive', detail: 'Thermite kills rupture and leave a burning field.' },
-    { id: 'overclockProtocol', label: 'Overclock Protocol', kind: 'passive', detail: '3× cadence at 30% direct Round damage.' }
+    { id: 'overclockProtocol', label: 'Overclock Protocol', kind: 'passive', detail: `3× cadence at ${OVERCLOCK_ROUND_DAMAGE * 100}% direct Round damage.` }
   ]),
   crit: Object.freeze([
     { id: 'focusCascade', label: 'Focus Cascade', kind: 'passive', detail: 'Every 20 critical hits release five critical Cascade Rounds.' },

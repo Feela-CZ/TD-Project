@@ -224,6 +224,10 @@ main {
   }
   .upgrade-sheet .tree-row { grid-template-rows: var(--tier-label-height) minmax(0, 1fr); }
   .upgrade-sheet :is(.family-links, .tree-links) { height: auto; }
-  .upgrade-sheet .tree-node { min-height: 0; padding-block: 4px; }
+  .upgrade-sheet .tree-node {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0; padding-block: 4px;
+    overflow-wrap: anywhere;
+  }
   .upgrade-sheet .family-picker { flex: none; }
 }

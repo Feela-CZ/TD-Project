@@ -1,5 +1,5 @@
 import { tierValue } from '../dist/core.mjs';
-import { ENTROPY_VECTOR_ODDS, BASE_KILLZONE_COVERAGE, OFFENSE_DAMAGE_PER_RANK, DAMAGE_OUTPUT_SCALE, damageRange, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
+import { ENTROPY_VECTOR_ODDS, BASE_KILLZONE_COVERAGE, OFFENSE_DAMAGE_PER_RANK, OVERCLOCK_ROUND_DAMAGE, DAMAGE_OUTPUT_SCALE, damageRange, TIER1_MAX_LEVEL, TIER2_MAX_LEVEL, TIER2_RANK_STATS, SIDE_ROOT_RANK_STATS, upgradeMaxRank } from '../dist/live.mjs';
 
 const ranks = (count, row) => Array.from({ length: count }, (_, index) => [index + 1, ...row(index + 1)]);
 const decimal = value => Number(value.toFixed(2));
@@ -83,7 +83,7 @@ export const UPGRADE_DETAILS = {
   bioTarHalo: { facts: [['Direct slow', '36%'], ['Nearby slow', '24%'], ['Duration', '2 s'], ['Radius', '3% of the track']] },
   funeralCircuit: { facts: [['Precision companion', 'Lethal crits deal 1.5× damage after armor'], ['Overkill transfer', 'Requiem reaches up to 3 further targets with Precision']] },
   thermalRupture: { facts: [['Trigger', 'A direct hit kills a burning Kethra'], ['Nearby damage', '75% of a base shot'], ['Burning field', '3 s']] },
-  overclockProtocol: { facts: [['Fire rate', '3×'], ['Direct damage', '30% per hit'], ['Combat Rhythm', 'One-third of the normal stack gain per shot']] },
+  overclockProtocol: { facts: [['Fire rate', '3×'], ['Direct damage', `${percent(OVERCLOCK_ROUND_DAMAGE)} per hit`], ['Combat Rhythm', 'One-third of the normal stack gain per shot']] },
   focusCascade: { facts: [['Trigger', '20 critical hits'], ['Critical rounds', '5'], ['Extra rounds', 'If fewer than five targets are available, the first takes the remaining damage']] },
   entropyVector: {
     columns: ['Multiplier', 'Chance'],
@@ -156,7 +156,7 @@ export const UPGRADE_EFFECTS = {
   bioTarHalo: 'Bio-Tar shots also slow enemies near the one they hit.',
   funeralCircuit: 'Shrapnel Requiem gains a bonus based on your other Cannon upgrade.',
   thermalRupture: 'Killing a burning enemy sets the area around it on fire.',
-  overclockProtocol: 'Fire three times as fast. Direct hits deal 30% of their usual damage.',
+  overclockProtocol: `Fire three times as fast. Direct hits deal ${percent(OVERCLOCK_ROUND_DAMAGE)} of their usual damage.`,
   focusCascade: 'Every 20 critical hits, fire five extra critical shots.',
   entropyVector: 'Each critical hit deals between 3× and 10× damage.',
   arcStagger: 'Static Discharge briefly interrupts enemies it hits.',

@@ -388,10 +388,10 @@ opportunities.
 
 - Standard tower firing cadence is multiplied by three after ordinary Attack
   Speed, Combat Rhythm, and Overdrive cadence modifiers.
-- Rounds created by those ordinary firing events deal 30% of their usual
+- Rounds created by those ordinary firing events deal 35% of their usual
   direct damage before crit and mitigation. Every damage effect directly born
   from such a Round uses that reduced source value: Thermite, Requiem transfer,
-  and Static Discharge damage therefore begin from the same 30% damage lineage.
+  and Static Discharge damage therefore begin from the same reduced source value.
   Status application, slow strength, displacement, and proc chances remain at
   their ordinary full values.
 - Combat Rhythm is normalised through an internal fractional credit counter:
