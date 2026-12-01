@@ -356,6 +356,7 @@ assert.equal(nextTrackingShot(), lead.id, 'automatic targeting acquires the enem
 challenger.progress = .5;
 assert.equal(nextTrackingShot(), lead.id, 'a new enemy nearer the center cannot steal an eligible target');
 assert.equal(tracker.rhythmStacks, 2, 'consecutive shots build Combat Rhythm');
+assert.equal(tracking.snapshot().players.human.combat.rhythmStacks, 2);
 lead.progress = .8;
 assert.equal(nextTrackingShot(), challenger.id, 'leaving the sector ends the target lock');
 assert.equal(tracker.rhythmStacks, 3, 'changing target while firing retains Combat Rhythm');
@@ -372,6 +373,7 @@ assert.equal(nextTrackingShot(), lead.id, 'Signal Corruption still alternates va
 lead.progress = alternate.progress = .8;
 advance(tracking, 2.1);
 assert.equal(tracking.snapshot().players.human.combat.attackRate, standingRate, 'expired rhythm must not inflate the HUD or next firing interval');
+assert.equal(tracking.snapshot().players.human.combat.rhythmStacks, 0, 'the tower counter uses active stacks, not the last stored count');
 alternate.progress = .5;
 assert.equal(nextTrackingShot(), alternate.id);
 assert.equal(tracker.rhythmStacks, 1, 'firing after a break starts a new rhythm');

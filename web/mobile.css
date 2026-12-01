@@ -208,3 +208,22 @@ main {
   .upgrade-panel { --tree-gap: 4px; }
   .upgrade-description-ranks th, .upgrade-description-ranks td { padding-inline: 4px; }
 }
+@media (orientation: portrait) and (max-width: 760px) {
+  .upgrade-sheet {
+    --dialog-top: max(clamp(128px, 22dvh, 188px), env(safe-area-inset-top));
+    --dialog-right: max(8px, env(safe-area-inset-right));
+    --dialog-left: max(8px, env(safe-area-inset-left));
+    height: calc(100dvh - var(--dialog-top) - var(--dialog-bottom));
+  }
+  .upgrade-sheet::backdrop { background: #05070a65; }
+  .upgrade-sheet .upgrade-panel { display: flex; flex-direction: column; height: 100%; }
+  .upgrade-sheet .upgrade-tree {
+    --tier-label-height: 1.4rem;
+    flex: 1; min-height: 0; margin-top: 6px;
+    grid-template-rows: repeat(2, minmax(0, 1fr) clamp(10px, 2.4dvh, 22px)) minmax(0, 1fr) clamp(12px, 3.1dvh, 30px);
+  }
+  .upgrade-sheet .tree-row { grid-template-rows: var(--tier-label-height) minmax(0, 1fr); }
+  .upgrade-sheet :is(.family-links, .tree-links) { height: auto; }
+  .upgrade-sheet .tree-node { min-height: 0; padding-block: 4px; }
+  .upgrade-sheet .family-picker { flex: none; }
+}

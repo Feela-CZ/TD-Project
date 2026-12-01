@@ -166,10 +166,13 @@ async function scenario(base, mobile, offline = false) {
     assert.ok(basicRow.y > specialRow.y && specialRow.y > ultimateRow.y, 'all three tiers must be visible, rising upward');
     const colors = await panel.locator('.tree-tier').evaluateAll(tiers => tiers.map(tier => getComputedStyle(tier).color));
     assert.equal(new Set(colors).size, 3, 'each tier must have a distinct color');
+    const tierPrices = panel.locator('[data-tier-price]');
+    assert.deepEqual(await tierPrices.allTextContents(), [offenseUltimateCost(0) + ' Flux', '95 Flux', 'Free']);
     assert.equal(await panel.locator('.tree-node').count(), 9);
     assert.deepEqual(await panel.locator('[data-family-name]').allTextContents(), ['Offense']);
     assert.deepEqual(await panel.locator('[data-families] button span').allTextContents(), ['Ordnance', 'Cadence', 'Precision']);
     await chooseFamily(page, 'Mutation', press);
+    assert.deepEqual(await tierPrices.allTextContents(), [ULTIMATE_POINT_COST + ' points', '1 point', '1 point']);
     assert.deepEqual(await panel.locator('[data-families] button span').allTextContents(), ['Carapace', 'Kinesis', 'Vital Mass']);
     await chooseFamily(page, 'Offense', press);
     assert.equal(await panel.locator('#upgrade-detail').isVisible(), false);
@@ -247,6 +250,7 @@ async function scenario(base, mobile, offline = false) {
     await press(node('damage'));
     assert.equal(await cost(), '55 Flux · Need 55 Flux.');
     assert.equal(await panel.locator('#tree-tier-1 span').textContent(), 'Tier I · 3/10');
+    assert.equal(await panel.locator('#tree-tier-1 [data-tier-price]').textContent(), '55 Flux');
     if (offline) {
       assert.deepEqual(errors, []);
       console.log('PASS: the offline game loads and buys the free ranks without network access.');
@@ -602,6 +606,41 @@ async function exposeMatch(page) {
         return readSnapshot.call(this);
       };` });
   });
+}
+
+async function verifyRhythmCounter(base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  try {
+    await exposeMatch(page);
+    await page.addInitScript(() => {
+      window.rhythmCounter = null;
+      const fillText = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (label, x, y, ...args) {
+        if (this.canvas.id === 'arena' && label.endsWith('/20')) window.rhythmCounter = { label, x, y };
+        return fillText.call(this, label, x, y, ...args);
+      };
+    });
+    await page.goto(base);
+    assert.equal(await page.evaluate(() => window.rhythmCounter), null);
+    await page.locator('#start').tap();
+    await page.evaluate(() => {
+      const match = window.aimingTestMatch;
+      const player = match.players.human;
+      player.tier2.attackSpeed.rhythm = 1;
+      player.rhythmStacks = 2 + 1 / 3;
+      player.rhythmLast = match.time;
+    });
+    await page.waitForFunction(() => window.rhythmCounter?.label === '2⅓/20');
+    const { x, y } = await page.evaluate(() => window.rhythmCounter);
+    assert.ok(Math.hypot(x - FORTRESS.x, y - FORTRESS.y) < 70, 'the stack counter is attached to the tower');
+    await page.evaluate(() => {
+      const match = window.aimingTestMatch;
+      match.players.human.rhythmLast = match.time - 3;
+    });
+    await page.waitForFunction(() => window.rhythmCounter?.label === '0/20');
+  } finally {
+    await page.close();
+  }
 }
 
 async function verifyCritLabels(base) {
@@ -1024,6 +1063,13 @@ async function verifyFixedViewports(base) {
       await arena.click({ position: { x: field.width * FORTRESS.x / world.width, y: field.height * FORTRESS.y / world.height } });
       if (width < 1120 || height < 660) await page.locator('#upgrade-sheet[open]').waitFor();
       await checkFit('upgrades', ['#upgrade-panel', '.upgrade-tree']);
+      if (touch && width < height) {
+        const sheet = await page.locator('#upgrade-sheet').boundingBox();
+        const tree = await page.locator('.upgrade-tree').boundingBox();
+        assert.ok(sheet.height >= height * .74 && sheet.height <= height * .84);
+        assert.ok(sheet.y >= 120 && sheet.x >= 8);
+        assert.ok(tree.height > sheet.height * .6, 'the tree uses the available vertical space');
+      }
       await page.locator('[data-node="damage"]').click();
       await checkFit('selected upgrade', ['#upgrade-panel', '.upgrade-tree', '.upgrade-detail']);
       for (const family of ['Mutation', 'Utility', 'Offense']) {
@@ -1082,6 +1128,7 @@ try {
   await verifyTurretArt(base);
   await verifyAiming(base);
   await verifyCritLabels(base);
+  await verifyRhythmCounter(base);
   await verifyAbilityChoices(base);
   if (process.env.KETHRA_PREVIEW_FILE) {
     const preview = pathToFileURL(resolve(process.env.KETHRA_PREVIEW_FILE)).href;

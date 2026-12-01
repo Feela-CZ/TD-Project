@@ -345,6 +345,7 @@ function drawSide(player, side, color, visible) {
     const origin = motion.originFor(projectile.firedAt);
     if (origin && target) drawRound(projectile, origin, target);
   }
+  if (player.tier2.attackSpeed.rhythm) arenaArt.drawRhythmCounter(pose.pivot, player.combat.rhythmStacks);
 }
 
 function drawRound(round, origin, target) {

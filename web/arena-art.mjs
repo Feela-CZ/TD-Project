@@ -228,5 +228,29 @@ export function createArenaArt(ctx, routePoint, fortressAtlas) {
     }
   }
 
-  return { drawTrack, drawTower };
+  function drawRhythmCounter(pivot, stacks) {
+    const thirds = Math.round(stacks * 3);
+    const whole = Math.floor(thirds / 3);
+    const fraction = ['', '⅓', '⅔'][thirds % 3];
+    const count = fraction ? (whole || '') + fraction : String(whole);
+    const label = count + '/20';
+    const x = pivot.x + 42, y = pivot.y + 42;
+    ctx.save();
+    ctx.font = '700 19px system-ui, sans-serif';
+    const width = Math.ceil(ctx.measureText(label).width) + 16;
+    ctx.beginPath();
+    ctx.roundRect(x - width / 2, y - 14, width, 28, 8);
+    ctx.fillStyle = '#111d25';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = stacks ? '#8ecefb' : '#82969e';
+    ctx.stroke();
+    ctx.fillStyle = stacks ? '#def2ff' : '#d4e0e5';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y);
+    ctx.restore();
+  }
+
+  return { drawTrack, drawTower, drawRhythmCounter };
 }

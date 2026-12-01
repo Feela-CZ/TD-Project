@@ -1,5 +1,5 @@
 import { UPGRADE_GROUPS, UPGRADE_TIER_LIMITS, upgradeTierUsage, TIER2_FAMILIES, TIER3_FAMILIES, tier2RequiredRank, upgradeMaxRank } from '../dist/live.mjs';
-import { pointLabel, upgradeAvailability } from './upgrade-state.mjs';
+import { pointLabel, upgradeAvailability, upgradeCost } from './upgrade-state.mjs';
 import { UPGRADE_DETAILS, UPGRADE_EFFECTS } from './upgrade-copy.mjs';
 
 const makeBasic = ([id, label]) => ({ id, label, tier: 1, max: upgradeMaxRank(id, 1) });
@@ -13,6 +13,7 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
   const desktopLayout = matchMedia('(min-width: 1120px) and (min-height: 660px)');
   const tree = panel.querySelector('.upgrade-tree');
   const tierTitles = [1, 2, 3].map(tier => tree.querySelector('#tree-tier-' + tier + ' span'));
+  const tierPrices = [1, 2, 3].map(tier => tree.querySelector('#tree-tier-' + tier + ' [data-tier-price]'));
   const families = panel.querySelector('[data-families]');
   const specializations = panel.querySelector('[data-specializations]');
   const ultimates = panel.querySelector('[data-ultimates]');
@@ -156,6 +157,8 @@ export function createUpgradePanel({ panel, sheet, desktop, purchase }) {
     tierTitles.forEach((title, index) => {
       const tier = TIER_NAMES[index];
       text(title, 'Tier ' + tier + ' · ' + usage[index] + '/' + UPGRADE_TIER_LIMITS[index]);
+      const price = priceLabel(upgradeCost(p, index + 1, currentRoot()));
+      text(tierPrices[index], price);
     });
     const showPoints = groupIndex !== 0;
     text(balance, showPoints ? pointLabel(p.upgradePoints) : Math.floor(p.energy) + ' Flux');
