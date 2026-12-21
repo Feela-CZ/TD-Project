@@ -39,9 +39,11 @@ jobs:
           name: Kethra-Incursion-playtest
           path: release-web/
           if-no-files-found: error
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: browser-evidence
           path: ${{ runner.temp }}/kethra-screenshots
           if-no-files-found: ignore
+          retention-days: 2

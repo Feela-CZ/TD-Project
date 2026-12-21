@@ -3,6 +3,8 @@ name: Deploy playtest
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/workflows/prune-artifacts.yml'
   workflow_dispatch:
 
 permissions:
