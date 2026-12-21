@@ -1,0 +1,79 @@
+name: Prune generated artifacts
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prune-artifacts.yml'
+permissions:
+  actions: write
+concurrency:
+  group: prune-generated-artifacts
+  cancel-in-progress: false
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Keep two newest generated artifacts per known type
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt
+          import json, os, time, urllib.request, urllib.error
+
+          known = {
+              "browser-evidence",
+              "Kethra-Incursion-playtest",
+          }
+          api = os.environ["GITHUB_API_URL"] + "/repos/" + os.environ["GITHUB_REPOSITORY"]
+          headers = {
+              "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+          }
+          def request(path, method="GET"):
+              for attempt in range(4):
+                  req = urllib.request.Request(api + path, headers=headers, method=method)
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as resp:
+                          body = resp.read()
+                          return json.loads(body) if body else None
+                  except urllib.error.HTTPError as error:
+                      if method == "DELETE" and error.code == 404:
+                          return None
+                      if error.code not in (403, 429, 500, 502, 503, 504) or attempt == 3:
+                          raise
+                      time.sleep(max(15 * (attempt + 1), int(error.headers.get("Retry-After", "0"))))
+
+          # Collect every page before deleting anything, so pagination cannot skip entries.
+          groups = {}
+          page = 1
+          while True:
+              data = request(f"/actions/artifacts?per_page=100&page={page}")
+              artifacts = data["artifacts"]
+              for artifact in artifacts:
+                  if artifact["name"] in known and not artifact["expired"]:
+                      groups.setdefault(artifact["name"], []).append(artifact)
+              if len(artifacts) < 100:
+                  break
+              page += 1
+
+          cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+          count = size = 0
+          for name, artifacts in sorted(groups.items()):
+              artifacts.sort(key=lambda a: (a["created_at"], a["id"]), reverse=True)
+              for artifact in artifacts[2:]:
+                  created = dt.datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))
+                  if created >= cutoff:
+                      continue
+                  request(f"/actions/artifacts/{artifact['id']}", "DELETE")
+                  count += 1
+                  size += artifact["size_in_bytes"]
+                  time.sleep(1)
+              print(f"{name}: retained at least {min(2, len(artifacts))} newest")
+          print(f"Pruned {count} generated artifacts ({size / 1e6:.1f} MB).")
+          PY
